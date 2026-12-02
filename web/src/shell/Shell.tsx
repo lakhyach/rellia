@@ -74,9 +74,12 @@ export function Shell() {
   const location = useLocation();
   const settings = useSettings();
   const toast = useToast();
-  const readyz = useReadyz();
-  const healthz = useHealthz();
-  const metrics = useMetrics();
+  const publicDemo = !settings.key;
+  const demoPath =
+    location.pathname === "/demo" || (location.pathname === "/" && publicDemo);
+  const readyz = useReadyz(!demoPath);
+  const healthz = useHealthz(!demoPath);
+  const metrics = useMetrics(!demoPath);
 
   const reachable = !healthz.isError && !healthz.isLoading;
   const ready = readyz.data?.status === "ready";
@@ -133,19 +136,20 @@ export function Shell() {
   };
 
   const role = settings.key?.role;
-  const publicDemo = !settings.key;
-  const demoPath =
-    location.pathname === "/demo" || (location.pathname === "/" && publicDemo);
   const roleLabel = role
     ? role.charAt(0).toUpperCase() + role.slice(1)
     : "No key";
 
-  const engine = !reachable
+  const engine = demoPath
+    ? { tone: "warn" as const, label: "Showcase mode" }
+    : !reachable
     ? { tone: "negative" as const, label: "Control plane offline" }
     : ready
       ? { tone: "completed" as const, label: "Engine healthy" }
       : { tone: "warn" as const, label: "Engine degraded" };
-  const detail = !reachable
+  const detail = demoPath
+    ? "illustrative scenarios · no live API calls"
+    : !reachable
     ? "start `fathom control` or check the proxy"
     : readyReason === "relay_lag"
       ? "readyz: relay lag over threshold"

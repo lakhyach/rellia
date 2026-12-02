@@ -186,30 +186,33 @@ export function useDefinitions(enabled = true) {
   });
 }
 
-export function useMetrics() {
+export function useMetrics(enabled = true) {
   const api = useApi();
   return useQuery<MetricMap>({
     queryKey: ["metrics"],
     queryFn: async ({ signal }) => parsePrometheus(await api.metrics(signal)),
+    enabled,
     refetchInterval: POLL.metrics,
   });
 }
 
-export function useReadyz() {
+export function useReadyz(enabled = true) {
   const api = useApi();
   return useQuery<Readyz, Error>({
     queryKey: ["readyz"],
     queryFn: ({ signal }) => api.readyz(signal),
+    enabled,
     refetchInterval: POLL.infra,
     retry: 0, // 503 is a valid answer; transport errors show the disconnected chip
   });
 }
 
-export function useHealthz() {
+export function useHealthz(enabled = true) {
   const api = useApi();
   return useQuery({
     queryKey: ["healthz"],
     queryFn: ({ signal }) => api.healthz(signal),
+    enabled,
     refetchInterval: POLL.infra,
     retry: 0,
   });
