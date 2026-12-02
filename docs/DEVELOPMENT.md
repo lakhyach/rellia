@@ -58,15 +58,15 @@ go install github.com/go-task/task/v3/cmd/task@v3.54.0
 task --list                     # enumerate the command surface
 task ci                         # the exact PR gate set (fmt, vet, lint, test, build)
 
-go run ./cmd/fathom             # lite stack (mode "all"); needs FATHOM_DATABASE_URL + FATHOM_API_KEYS, see §3
-go run ./cmd/fathom control     # API + scheduler only
-go run ./cmd/fathom worker      # participant execution loop only
-go run ./cmd/fathom relay       # outbox→Kafka relay only (needs FATHOM_KAFKA_BROKERS)
+go run ./cmd/rellia             # lite stack (mode "all"); needs FATHOM_DATABASE_URL + FATHOM_API_KEYS, see §3
+go run ./cmd/rellia control     # API + scheduler only
+go run ./cmd/rellia worker      # participant execution loop only
+go run ./cmd/rellia relay       # outbox→Kafka relay only (needs FATHOM_KAFKA_BROKERS)
 ```
 
 The Go service requires a reachable PostgreSQL 17+ database. For an end-to-end
 local run, set `FATHOM_DATABASE_URL`, `FATHOM_API_KEYS`, and
-`FATHOM_DEV_ECHO=1` in the shell, then start `go run ./cmd/fathom`. The example
+`FATHOM_DEV_ECHO=1` in the shell, then start `go run ./cmd/rellia`. The example
 values in `.env.example` are documentation only: the program does not load a
 `.env` file. To open the cockpit in another shell:
 
@@ -213,7 +213,7 @@ job, so CI cannot drift from these docs.
 ## 7. Repository layout
 
 ```
-cmd/fathom/          ONE binary, mode-selected: `fathom [control|worker|relay|all]` (config -> logger -> store+migrate -> loops/API -> LIFO shutdown)
+cmd/rellia/          ONE binary, mode-selected: `rellia [control|worker|relay|all]` (config -> logger -> store+migrate -> loops/API -> LIFO shutdown)
 internal/config/     env-only loading + Secret redaction + Problems errors (modes, API keys, brokers)
 internal/logging/    slog JSON logger + key-scrubbing redact handler
 internal/id/         UUIDv7 wrapper (depends only on google/uuid, ADR-018)
@@ -233,7 +233,7 @@ internal/health/     /healthz (never touches deps) + /readyz (DB + relay-lag thr
 internal/metrics/    Prometheus series wired only to real operations
 internal/tracing/    W3C traceparent mint/propagate (contract-level; OTLP exporter deferred)
 db/                  embedded versioned migrations 0001+0002 (FS consumed by internal/store/postgres)
-tools/               SEPARATE go module (github.com/lakhyach/fathom/tools) — probe-only deps NOT in product builds:
+tools/               SEPARATE go module (github.com/lakhyach/rellia/tools) — probe-only deps NOT in product builds:
   portprobe/           blank-import CGO portability matrix (ADR-005 evidence)
   kafkasmoke/          franz-go round-trip verifier used by the CDC smoke (kadm admin ops live here)
 deploy/              docker-compose.smoke.yaml + connector JSON + postgres init (smoke only, not a deployment)

@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// Unit coverage for the pure startup guard cmd/fathom applies before binding
+// Unit coverage for the pure startup guard cmd/rellia applies before binding
 // (checklist gap 9). The guard is a foot-gun brake, not a security control,
 // but its accept/refusal table is a documented contract and must not drift.
 func TestLoopbackOnlyGuard(t *testing.T) {

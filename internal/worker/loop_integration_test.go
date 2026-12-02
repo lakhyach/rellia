@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lakhyach/fathom/internal/engine"
-	"github.com/lakhyach/fathom/internal/id"
-	"github.com/lakhyach/fathom/internal/participant"
-	"github.com/lakhyach/fathom/internal/scheduler"
-	"github.com/lakhyach/fathom/internal/store/postgres"
+	"github.com/lakhyach/rellia/internal/engine"
+	"github.com/lakhyach/rellia/internal/id"
+	"github.com/lakhyach/rellia/internal/participant"
+	"github.com/lakhyach/rellia/internal/scheduler"
+	"github.com/lakhyach/rellia/internal/store/postgres"
 )
 
 // Loop-tier T-INT tests (brief §9): real worker + real scheduler/reaper loops

@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/lakhyach/fathom/internal/engine"
+	"github.com/lakhyach/rellia/internal/engine"
 )
 
 // Reaper/scheduler scans (SM §8, ADR-012: deadlines are data). These are the

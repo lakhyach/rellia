@@ -1,14 +1,17 @@
-## Change summary
+## Summary
 
-## Evidence (mandatory — no adjective-only claims)
-- [ ] Tests run: names + exit codes pasted below (PASSED / FAILED / SKIPPED / BLOCKED per test)
-- [ ] New behaviour cites its spec ID (W#/AT-/RT-/REQ-/ADR-/T-) and the spec doc was updated first if semantics changed
+<!-- What changed and why? -->
 
-## Discipline checks
-- [ ] No secrets/credentials in tracked files (RT-08 patterns)
-- [ ] No unpinned image tags or floating deps (ADR-007)
-- [ ] New dependency → allowlist check + `ATTRIBUTION_AND_LICENSES.md` §2 row added
-- [ ] Engine changes: property suite (AT-12) run; terminal-immutability not weakened
-- [ ] UI changes: honesty checklist (OBSERVABILITY §3.5) — every visible datum has a backend source
+## Verification
 
-## Notes
+- [ ] `go test ./...`
+- [ ] `go vet ./...`
+- [ ] `go build ./...`
+- [ ] Frontend typecheck, tests, lint, and production build (when relevant)
+- [ ] Database migration verified against a disposable database (when relevant)
+
+## Safety and documentation
+
+- [ ] No secrets, real user data, or credentials added
+- [ ] Public demo behavior and limits remain clearly labeled
+- [ ] Relevant docs and screenshots updated

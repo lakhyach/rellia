@@ -9,9 +9,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/lakhyach/fathom/internal/engine"
-	"github.com/lakhyach/fathom/internal/id"
-	"github.com/lakhyach/fathom/internal/tracing"
+	"github.com/lakhyach/rellia/internal/engine"
+	"github.com/lakhyach/rellia/internal/id"
+	"github.com/lakhyach/rellia/internal/tracing"
 )
 
 // Wire/event constants (DATA §E, ADR-010). The relay that moves these rows to

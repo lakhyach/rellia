@@ -39,16 +39,16 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/lakhyach/fathom/internal/api"
-	"github.com/lakhyach/fathom/internal/app"
-	"github.com/lakhyach/fathom/internal/config"
-	"github.com/lakhyach/fathom/internal/logging"
-	"github.com/lakhyach/fathom/internal/participant"
-	"github.com/lakhyach/fathom/internal/relay"
-	"github.com/lakhyach/fathom/internal/relay/kafka"
-	"github.com/lakhyach/fathom/internal/scheduler"
-	postgres "github.com/lakhyach/fathom/internal/store/postgres"
-	"github.com/lakhyach/fathom/internal/worker"
+	"github.com/lakhyach/rellia/internal/api"
+	"github.com/lakhyach/rellia/internal/app"
+	"github.com/lakhyach/rellia/internal/config"
+	"github.com/lakhyach/rellia/internal/logging"
+	"github.com/lakhyach/rellia/internal/participant"
+	"github.com/lakhyach/rellia/internal/relay"
+	"github.com/lakhyach/rellia/internal/relay/kafka"
+	"github.com/lakhyach/rellia/internal/scheduler"
+	postgres "github.com/lakhyach/rellia/internal/store/postgres"
+	"github.com/lakhyach/rellia/internal/worker"
 	"github.com/twmb/franz-go/pkg/kgo"
 	"github.com/twmb/franz-go/pkg/sasl/plain"
 	"github.com/twmb/franz-go/pkg/sasl/scram"
@@ -56,7 +56,7 @@ import (
 
 func main() {
 	if err := run(); err != nil {
-		fmt.Fprintln(os.Stderr, "fathom:", err)
+		fmt.Fprintln(os.Stderr, "rellia:", err)
 		os.Exit(1)
 	}
 }

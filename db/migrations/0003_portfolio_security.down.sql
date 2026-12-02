@@ -1,0 +1,3 @@
+-- Security grants are intentionally not restored by rollback. The helper
+-- permissions were overly broad and are not required for the event trigger or
+-- append-only triggers to keep working.

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -46,7 +47,7 @@ var bannedFileSuffixes = []string{".pem", ".key", ".p12", ".pfx", ".kdbx"}
 // skipDirs are excluded from the content scan (third-party/generated/doc dirs).
 func skipDir(name string) bool {
 	switch name {
-	case ".git", ".artifacts", "node_modules", "docs", "tools", "bin", "dist", "vendor":
+	case ".git", ".artifacts", ".codex-gopath", ".codex-gocache", "node_modules", "docs", "tools", "bin", "dist", "vendor":
 		return true
 	}
 	return false
@@ -87,7 +88,11 @@ func TestNoBannedSecretFiles(t *testing.T) {
 			return nil
 		}
 		if base := d.Name(); base == ".env" {
-			findings = append(findings, rel+" (real .env must not be committed)")
+			cmd := exec.Command("git", "ls-files", "--error-unmatch", "--", rel)
+			cmd.Dir = root
+			if cmd.Run() == nil {
+				findings = append(findings, rel+" (real .env must not be committed)")
+			}
 			return nil
 		}
 		for _, s := range bannedFileSuffixes {

@@ -1,65 +1,89 @@
 # Rellia
 
-**Durable workflow orchestration with a live operator cockpit.** Rellia records each workflow transition in PostgreSQL, runs recoverable steps through workers, and gives operators a clear view of execution, failures, audit history, and system health.
+**Durable workflows, recoverable execution, and an operator cockpit.** Rellia is a portfolio-grade workflow orchestration platform built around an explicit state machine and a PostgreSQL ledger. It demonstrates how multi-step work can remain understandable when participants time out, retry, or need compensation.
 
-[![CI](https://github.com/lakhyach/fathom/actions/workflows/ci.yml/badge.svg)](https://github.com/lakhyach/fathom/actions/workflows/ci.yml)
-[![CDC integration](https://github.com/lakhyach/fathom/actions/workflows/cdc-integration.yml/badge.svg)](https://github.com/lakhyach/fathom/actions/workflows/cdc-integration.yml)
+[![CI](https://github.com/lakhyach/rellia/actions/workflows/ci.yml/badge.svg)](https://github.com/lakhyach/rellia/actions/workflows/ci.yml)
+[![CDC integration](https://github.com/lakhyach/rellia/actions/workflows/cdc-integration.yml/badge.svg)](https://github.com/lakhyach/rellia/actions/workflows/cdc-integration.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-> Rellia is a portfolio and engineering demo. The Go control plane runs on Render, PostgreSQL is hosted by a dedicated Supabase project, Kafka handles the transactional outbox, and Vercel serves the operator cockpit and same-origin API proxy.
+**Live demo:** [rellia-workflow.vercel.app](https://rellia-workflow.vercel.app) · **Repository:** [github.com/lakhyach/rellia](https://github.com/lakhyach/rellia)
 
-## What it does
+> The public sandbox is safe to explore. Each browser session has its own temporary identity, isolated rows, and an eight-run limit. Booking and payment steps are deterministic simulations; no reservation or money movement occurs. Operator data remains protected behind the separate API-key boundary.
 
-- **Durable workflow state:** PostgreSQL transactions, versioned migrations, idempotent creation, and a durable audit trail.
-- **Recoverable execution:** worker leases and fencing, retry scheduling, deadline handling, and dead-letter operations.
-- **Protected control API:** bearer authentication, reader/operator/admin roles, rate limits, stable problem responses, and idempotency keys.
-- **Operator cockpit:** overview, workflow list and detail, dead-letter queue, events and audit, metrics and health, and configuration screens.
-- **Honest observability:** health/readiness endpoints and Prometheus metrics sourced from real engine and database state.
-- **Optional event transport:** Kafka outbox publishing and a separate Kafka/Debezium integration smoke workflow.
+## Product tour
 
-The built-in `echo` participant is a deterministic **development sample** used to demonstrate workflow execution. It is not business logic or a production participant.
+The public **Demo** screen runs success, retry, and failed-compensation scenarios through Rellia's state machine. Each run gets a private event timeline and step snapshot that are persisted for up to two hours. Optional weather context comes from the read-only [Open-Meteo API](https://open-meteo.com/) using one of four fixed cities; no location is collected from the visitor.
+
+The **Operations** cockpit is for an authorized operator: workflow overview and detail, attempts, event history, dead-letter queue, health, metrics, and connection settings. It requires an operator key and does not expose the shared service database to public visitors.
+
+## Capabilities
+
+| Area | Implementation |
+| --- | --- |
+| Workflow state | Pure deterministic Go state machine, optimistic version checks, explicit terminal states |
+| Durable history | PostgreSQL transactions, append-only audit/ledger records, versioned migrations |
+| Recovery | Retry scheduling, worker leases and fencing, deadlines, compensation, manual recovery and dead-letter operations |
+| Duplicate protection | Idempotency keys and request fingerprints on placement and sandbox runs |
+| Event delivery | Transactional outbox, bounded relay, optional Kafka transport |
+| Access control | API keys with reader/operator/admin roles, rate limits, same-origin Vercel proxy |
+| Public demo isolation | Cryptographically random short-lived bearer session, hash-only token storage, session-scoped reads and writes, quotas and expiry |
+| External integration | Read-only Open-Meteo adapter with bounded timeout/body, fixed destinations, retry policy and safe fallback |
+| Visibility | React cockpit, operational readiness, Prometheus metrics, request IDs and durable event timelines |
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  Browser[React cockpit] -->|same-origin API requests| API[Go control API]
-  API --> PG[(PostgreSQL 17+)]
+  Visitor[Public demo visitor] -->|short-lived sandbox token| API[Go control API]
+  Operator[Authorized operator] -->|API key via same-origin proxy| API
+  API --> PG[(PostgreSQL)]
+  API -->|fixed-city read-only request| Weather[Open-Meteo]
   Scheduler[Recovery scheduler] --> PG
   Worker[Workflow worker] --> PG
   PG --> Outbox[Transactional outbox]
-  Outbox --> Relay[Go relay]
-  Relay --> Kafka[(Kafka, optional)]
+  Outbox --> Relay[Event relay]
+  Relay --> Kafka[(Optional Kafka)]
+  Browser[React cockpit] --> Proxy[Vercel API proxy]
+  Proxy --> API
 ```
 
-For local development, Vite proxies `/api/*` to the loopback Go API. PostgreSQL stores workflows, step state, attempts, leases, outbox records, definitions, operator actions, and audit events. Kafka is optional locally, but without a broker the outbox accumulates and readiness reports `relay_lag` when it exceeds the configured age. The standalone CDC smoke stack remains a compatibility check, separate from the product deployment.
+Sandbox data lives in dedicated `rellia_sandbox_*` tables with row-level security enabled and no public table policies. All sandbox queries are constrained by the server-validated session identity. Those tables are separate from operator workflow and audit tables. A reset deletes only the requesting session's demo runs.
+
+The deployment is designed for portfolio evaluation, not a production SLA. Render's free web service can sleep and restart; the external Kafka free tier can suspend; demo sessions and run history expire. The workflow engine and recovery code are real, while the demo participant side effects are intentionally synthetic.
+
+## Stack
+
+- **Backend:** Go, PostgreSQL, optional Kafka, Open-Meteo
+- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS
+- **Hosting:** Vercel frontend and same-origin proxy; Render API; Supabase PostgreSQL
+- **Quality:** GitHub Actions for formatting, static analysis, unit/race tests, build checks, frontend checks, and an optional CDC integration workflow
 
 ## Run locally
 
 ### Requirements
 
-- Go `1.26.5`
-- Node.js `24` and npm
-- PostgreSQL `17` or later
-- Docker Compose only for the optional CDC integration check
+- Go version declared in `go.mod`
+- Node.js 22 or later and npm
+- PostgreSQL 17 or later
+- Docker only for the optional CDC integration smoke stack
 
-Create a local PostgreSQL database and role, then prepare the ignored environment file:
+Create a local database and copy the example environment file:
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-Replace the database URL and API-key placeholders in `.env` with local values. The API reads process environment variables; it does **not** parse `.env` by itself. Import the values in PowerShell and start the Go service:
+Replace the fake local database URL and API keys, then import the environment values into the current PowerShell process:
 
 ```powershell
 Get-Content .env | Where-Object { $_ -match '^\s*[^#][^=]*=' } | ForEach-Object {
   $name, $value = $_ -split '=', 2
   [Environment]::SetEnvironmentVariable($name.Trim(), $value.Trim(), 'Process')
 }
-go run ./cmd/fathom
+go run ./cmd/rellia
 ```
 
-The service applies embedded database migrations during startup. In another terminal, start the cockpit:
+The backend applies embedded migrations at startup. In a second terminal:
 
 ```powershell
 cd web
@@ -67,23 +91,17 @@ npm ci
 npm run dev
 ```
 
-Open [http://127.0.0.1:5173](http://127.0.0.1:5173). In **Settings**, enter the matching key from `FATHOM_API_KEYS`. With `FATHOM_DEV_ECHO=1`, register an `echo` step definition and place a workflow to see it complete through the worker and PostgreSQL ledger.
+Open [http://127.0.0.1:5173](http://127.0.0.1:5173). The public sandbox needs no API key. To inspect the operator cockpit, enter a locally configured key in **Settings**. Keep `.env` local; never publish database credentials or operator keys.
 
-Keep `.env` local. It is covered by `.gitignore`; never put real database passwords or API keys in source, issue reports, screenshots, or browser URLs.
+The `FATHOM_*` backend environment names are retained as compatibility identifiers for the existing hosted service. They are configuration keys, not the product name. Vercel proxy settings accept the Rellia-prefixed names first (`RELLIA_API_ORIGIN`, `RELLIA_API_TARGET`) and the legacy names as fallbacks.
 
-## Deploy
+## Deployment notes
 
-The root `render.yaml` provisions one free Go API service in Singapore. It uses the dedicated Supabase PostgreSQL URL; migrations are applied by the application during startup. Render receives the database URL, API keys, and external Kafka connection values as secret values during the first Blueprint sync. For the no-cost demo stack, use a managed Kafka free tier such as Aiven Free with TLS and SCRAM-SHA-512. Set `FATHOM_KAFKA_BROKERS` to its broker host and port, and provide the SASL username and password. Render Free cannot host the private Kafka service or persistent disk, so the broker is external.
+The Render service uses the dedicated PostgreSQL URL and applies schema migrations during startup. The Vercel project serves the `web/` app and proxies `/api/*` to the private HTTPS API origin. Database URLs and operator API keys belong only in backend secret settings; they do not belong in the browser bundle or Vercel frontend variables.
 
-The Render Free API is for demos and evaluation: it sleeps after 15 minutes without inbound traffic, can take about a minute to wake, may restart, and has no production SLA. Aiven Free Kafka also has limited throughput and may power down after inactivity. PostgreSQL remains the durable source of workflow state; the outbox retries publishing when Kafka returns. For always-on production use, move the API and broker to paid plans.
+Review [the threat model](docs/THREAT_MODEL.md) and [deployment guide](docs/DEVELOPMENT.md) before changing the public API boundary. This demo uses API-key authentication for the operator surface and temporary bearer tokens for isolated public sandbox sessions; it does not claim permanent user accounts or commercial multi-tenant identity.
 
-Keep the API bound to the explicit production opt-in `FATHOM_PUBLIC_API=true` only with strong, unique bearer keys; the default remains loopback-only. Vercel server-side proxying keeps the API origin private from browser code, but API operations still require a bearer key entered in Settings.
-
-Deploy the frontend from `web/` on Vercel with `npm run build` and `dist` as the output directory. Set `FATHOM_API_ORIGIN` in Vercel to the HTTPS origin of the Render API service. The Vercel function under `web/api/` proxies only the workflow service health, metrics, and versioned API routes. Do not put a Render API key or the database URL in Vercel.
-
-The public homepage opens a clearly labeled, interactive walkthrough with synthetic success, retry, and manual-recovery examples. It is isolated from the live database and makes no API writes. Visitors without a key are kept on the showcase and cannot see the operator workspace. To inspect a real workspace, an operator enters their own bearer key in Settings; never publish or share an admin key. The product is single-tenant and does not provide per-visitor accounts or data isolation, so public self-service workflow creation is not enabled.
-
-## Verify changes
+## Verification
 
 From the repository root:
 
@@ -93,7 +111,7 @@ go vet ./...
 go build ./...
 ```
 
-For the cockpit:
+Frontend checks:
 
 ```powershell
 cd web
@@ -103,49 +121,34 @@ npm run lint
 npm run build
 ```
 
-The hosted CI workflow runs Go formatting, vet, static analysis, unit and race tests, portability builds, dependency checks, and the frontend typecheck/test/lint/build pipeline. The CDC workflow starts pinned PostgreSQL, Kafka, and Debezium containers and verifies an outbox event reaches Kafka.
+The sandbox state-machine tests run without a database or external provider. Database integration suites are opt-in through `FATHOM_TEST_DATABASE_URL`; use a disposable database, never the deployed project. See [reliability evidence and reproduction steps](docs/RELIABILITY_EVIDENCE.md).
 
-## Project layout
+## Project map
 
-| Path | Purpose |
+| Path | Responsibility |
 | --- | --- |
-| `cmd/fathom/` | Single Go entry point with `control`, `worker`, `relay`, and `all` modes |
+| `cmd/rellia/` | Single backend entry point and control, worker, relay, and local-all modes |
 | `internal/engine/` | Deterministic workflow state machine |
-| `internal/store/postgres/` | PostgreSQL persistence, migrations, leases, outbox, and operator actions |
-| `internal/worker/` | Durable step claiming and participant execution |
-| `internal/scheduler/` | Retry and timeout recovery |
-| `internal/api/` | HTTP control plane, authentication, RBAC, and REST handlers |
-| `internal/relay/` | Outbox relay and optional Kafka publisher |
-| `web/` | React 19 + TypeScript operations cockpit |
-| `db/` | Embedded, versioned schema migrations |
-| `deploy/` | Kafka/Debezium compatibility smoke stack (not a product deployment) |
-| `docs/` | Product specification, architecture decisions, threat model, contracts, and phase validation reports |
-| `.github/workflows/` | Go/frontend CI and CDC integration check |
+| `internal/store/postgres/` | Workflow persistence, outbox, migration and sandbox repositories |
+| `internal/sandbox/` | Session identity, safe public scenarios, quotas and expiry |
+| `internal/participants/openmeteo/` | Bounded read-only weather integration |
+| `internal/worker/`, `internal/scheduler/`, `internal/relay/` | Execution, recovery, and event delivery |
+| `internal/api/` | HTTP control plane, role checks, sandbox endpoints and problem responses |
+| `web/` | Public experience, operations cockpit, and same-origin proxy |
+| `db/migrations/` | Embedded, versioned PostgreSQL migrations |
+| `docs/` | Product, architecture, security, development, and reliability references |
+| `.github/workflows/` | Continuous integration and CDC verification |
 
-## Runtime modes
+## Further reading
 
-| Mode | Runs | Requirements |
-| --- | --- | --- |
-| `control` | HTTP API and recovery scheduler | PostgreSQL and `FATHOM_API_KEYS` |
-| `worker` | Participant worker | PostgreSQL and a registered participant |
-| `relay` | Outbox-to-Kafka relay | PostgreSQL and `FATHOM_KAFKA_BROKERS` |
-| `all` | Every configured local subsystem | PostgreSQL; optional Kafka and development echo participant |
-
-The API binds to loopback by default and refuses non-loopback binding while bearer keys are the only security boundary. See [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md) before changing deployment boundaries.
-
-## Documentation
-
-- [Product specification](docs/PRODUCT_SPECIFICATION.md)
 - [Architecture decisions](docs/ARCHITECTURE_DECISIONS.md)
 - [Workflow state machine](docs/WORKFLOW_STATE_MACHINE.md)
 - [Data and API contracts](docs/DATA_AND_API_CONTRACTS.md)
-- [Reliability and failure test plan](docs/RELIABILITY_AND_FAILURE_TEST_PLAN.md)
-- [Observability and UI specification](docs/OBSERVABILITY_AND_UI_SPECIFICATION.md)
+- [Threat model](docs/THREAT_MODEL.md)
 - [Development guide](docs/DEVELOPMENT.md)
-- [Threat model and hosting gates](docs/THREAT_MODEL.md)
-- [Phase 8.2 validation report](docs/PHASE_8_2_VALIDATION_REPORT.md)
-- [Attribution and dependency licences](docs/ATTRIBUTION_AND_LICENSES.md)
+- [Reliability evidence](docs/RELIABILITY_EVIDENCE.md)
+- [License and attribution](docs/ATTRIBUTION_AND_LICENSES.md)
 
-## Licence and provenance
+## License
 
-Released under the [MIT License](LICENSE). The repository is an original implementation. Design concepts informed by `semotpan/saga-orchestration-go` are documented in [Attribution and Licences](docs/ATTRIBUTION_AND_LICENSES.md); implementation code was written for this project.
+MIT. See [LICENSE](LICENSE) and [attribution notes](docs/ATTRIBUTION_AND_LICENSES.md).

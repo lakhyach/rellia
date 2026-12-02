@@ -28,7 +28,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	_ "github.com/jackc/pgx/v5/stdlib"
 
-	"github.com/lakhyach/fathom/db"
+	"github.com/lakhyach/rellia/db"
 )
 
 // Store owns the connection pool. It has no global state; construct one per
@@ -48,7 +48,7 @@ func Open(ctx context.Context, dsn string) (*Store, error) {
 		return nil, fmt.Errorf("store: parse dsn: %w", err)
 	}
 	cfg.ConnConfig.RuntimeParams["timezone"] = "UTC"
-	cfg.ConnConfig.RuntimeParams["application_name"] = "fathom-engine"
+	cfg.ConnConfig.RuntimeParams["application_name"] = "rellia-engine"
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("store: pool: %w", err)

@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 // The cockpit talks to the control plane through /api in every environment.
 // This dev proxy strips that prefix and sends requests to the local loopback API.
-const BACKEND = process.env.FATHOM_API_TARGET || "http://127.0.0.1:8080";
+const BACKEND = process.env.RELLIA_API_TARGET || process.env.FATHOM_API_TARGET || "http://127.0.0.1:8080";
 
 export default defineConfig({
   // vitest bundles its own vite copy; the react plugin is typed against the

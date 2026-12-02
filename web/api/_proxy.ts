@@ -30,7 +30,7 @@ export default async function handler(
     return;
   }
 
-  const configuredOrigin = process.env.FATHOM_API_ORIGIN;
+  const configuredOrigin = process.env.RELLIA_API_ORIGIN ?? process.env.FATHOM_API_ORIGIN;
   let origin: URL;
   try {
     if (!configuredOrigin) throw new Error("missing origin");
@@ -64,6 +64,10 @@ export default async function handler(
     const headers = new Headers({ Accept: req.headers.accept ?? "application/json" });
     const authorization = req.headers.authorization;
     if (authorization) headers.set("Authorization", authorization);
+    for (const name of ["x-rellia-sandbox-token", "idempotency-key"]) {
+      const value = req.headers[name];
+      if (typeof value === "string") headers.set(name, value);
+    }
     const contentType = req.headers["content-type"];
     if (contentType) headers.set("Content-Type", contentType);
 

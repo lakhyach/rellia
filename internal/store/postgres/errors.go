@@ -1,8 +1,28 @@
 package postgres
 
 import (
+	"errors"
 	"fmt"
 )
+
+var (
+	ErrSandboxSessionNotFound = errors.New("store: sandbox session not found or expired")
+	ErrSandboxRunNotFound     = errors.New("store: sandbox run not found")
+)
+
+type SandboxQuotaError struct{}
+
+func (SandboxQuotaError) Error() string { return "store: sandbox run limit reached" }
+
+type SandboxCapacityError struct{}
+
+func (SandboxCapacityError) Error() string { return "store: sandbox capacity reached" }
+
+type SandboxIdempotencyConflictError struct{ Key string }
+
+func (e SandboxIdempotencyConflictError) Error() string {
+	return fmt.Sprintf("store: sandbox idempotency key %q reused with different input", e.Key)
+}
 
 // This file defines the store's typed error vocabulary. The brief (§5) forbids
 // collapsing every fault into "not found": a missing row, a lost concurrency

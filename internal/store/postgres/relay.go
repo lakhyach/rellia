@@ -7,7 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/lakhyach/fathom/internal/id"
+	"github.com/lakhyach/rellia/internal/id"
 )
 
 // Store half of the pgoutbox relay (SM §6, ADR-006/007, brief §7). Delivery

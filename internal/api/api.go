@@ -14,10 +14,11 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/lakhyach/fathom/internal/health"
-	"github.com/lakhyach/fathom/internal/id"
-	"github.com/lakhyach/fathom/internal/metrics"
-	postgres "github.com/lakhyach/fathom/internal/store/postgres"
+	"github.com/lakhyach/rellia/internal/health"
+	"github.com/lakhyach/rellia/internal/id"
+	"github.com/lakhyach/rellia/internal/metrics"
+	"github.com/lakhyach/rellia/internal/sandbox"
+	postgres "github.com/lakhyach/rellia/internal/store/postgres"
 )
 
 // Defaults fixed by DATA §B: page size 25 (cap 100), request bodies 1 MiB,
@@ -32,19 +33,21 @@ const (
 // the health and metrics lanes are constructed here so /readyz and /metrics
 // always describe THIS process' real dependencies (brief §8).
 type Server struct {
-	store   *postgres.Store
-	keys    *Keys
-	log     *slog.Logger
-	health  *health.Check
-	metrics http.Handler
-	limiter *RateLimiter
-	maxBody int64
+	store                 *postgres.Store
+	keys                  *Keys
+	log                   *slog.Logger
+	health                *health.Check
+	metrics               http.Handler
+	limiter               *RateLimiter
+	maxBody               int64
+	sandbox               *sandbox.Service
+	sandboxSessionLimiter *RateLimiter
 
 	readyMaxOutboxAge time.Duration // Option-fed; ≤0 => health default
 }
 
 // Option tunes a Server at construction. Keeping these variadic preserves the
-// plain New(store, keys, log) call sites (tests) while letting cmd/fathom pass
+// plain New(store, keys, log) call sites (tests) while letting cmd/rellia pass
 // operator-configured thresholds instead of compiled defaults.
 type Option func(*Server)
 
@@ -65,11 +68,12 @@ func New(store *postgres.Store, keys *Keys, log *slog.Logger, opts ...Option) (*
 		log = slog.Default()
 	}
 	s := &Server{
-		store:   store,
-		keys:    keys,
-		log:     log.With("component", "api"),
-		limiter: NewRateLimiter(defaultRateLimit, time.Minute),
-		maxBody: defaultBody,
+		store:                 store,
+		keys:                  keys,
+		log:                   log.With("component", "api"),
+		limiter:               NewRateLimiter(defaultRateLimit, time.Minute),
+		maxBody:               defaultBody,
+		sandboxSessionLimiter: NewRateLimiter(30, time.Minute),
 	}
 	for _, opt := range opts {
 		opt(s)
@@ -81,6 +85,10 @@ func New(store *postgres.Store, keys *Keys, log *slog.Logger, opts ...Option) (*
 	s.health = hc
 	mh, _ := metrics.Handler(store, s.log)
 	s.metrics = mh
+	s.sandbox, err = sandbox.New(store, nil)
+	if err != nil {
+		return nil, err
+	}
 	return s, nil
 }
 
@@ -114,6 +122,10 @@ func (s *Server) Handler() http.Handler {
 	root.HandleFunc("GET /healthz", s.health.Healthz)
 	root.HandleFunc("GET /readyz", s.health.Readyz)
 	root.Handle("GET /metrics", s.metrics)
+	root.HandleFunc("POST /v1/sandbox/sessions", s.createSandboxSession)
+	root.HandleFunc("GET /v1/sandbox/runs", s.listSandboxRuns)
+	root.HandleFunc("POST /v1/sandbox/runs", s.createSandboxRun)
+	root.HandleFunc("POST /v1/sandbox/reset", s.resetSandbox)
 	root.Handle("/v1/", s.keys.Authn(s.limiter.Middleware(v1, s.log), s.log))
 	return s.withRequestID(root)
 }

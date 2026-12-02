@@ -20,11 +20,11 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/lakhyach/fathom/internal/engine"
-	"github.com/lakhyach/fathom/internal/id"
-	"github.com/lakhyach/fathom/internal/participant"
-	postgres "github.com/lakhyach/fathom/internal/store/postgres"
-	"github.com/lakhyach/fathom/internal/tracing"
+	"github.com/lakhyach/rellia/internal/engine"
+	"github.com/lakhyach/rellia/internal/id"
+	"github.com/lakhyach/rellia/internal/participant"
+	postgres "github.com/lakhyach/rellia/internal/store/postgres"
+	"github.com/lakhyach/rellia/internal/tracing"
 )
 
 // Config tunes the loop. Zero values select the documented defaults.

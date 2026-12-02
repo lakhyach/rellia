@@ -8,9 +8,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/lakhyach/fathom/internal/engine"
-	"github.com/lakhyach/fathom/internal/id"
-	"github.com/lakhyach/fathom/internal/tracing"
+	"github.com/lakhyach/rellia/internal/engine"
+	"github.com/lakhyach/rellia/internal/id"
+	"github.com/lakhyach/rellia/internal/tracing"
 )
 
 // Operator is the authenticated identity behind a privileged call (ADR-013,

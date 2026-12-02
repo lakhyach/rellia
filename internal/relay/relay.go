@@ -38,8 +38,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/lakhyach/fathom/internal/id"
-	postgres "github.com/lakhyach/fathom/internal/store/postgres"
+	"github.com/lakhyach/rellia/internal/id"
+	postgres "github.com/lakhyach/rellia/internal/store/postgres"
 )
 
 // Publisher delivers a batch of claimed outbox rows. Returning nil means

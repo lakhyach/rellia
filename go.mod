@@ -1,4 +1,4 @@
-module github.com/lakhyach/fathom
+module github.com/lakhyach/rellia
 
 go 1.26.5
 
