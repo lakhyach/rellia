@@ -75,6 +75,7 @@ export function Shell() {
   const settings = useSettings();
   const toast = useToast();
   const publicDemo = !settings.key;
+  const publicSandbox = location.pathname === "/demo";
   const demoPath =
     location.pathname === "/demo" || (location.pathname === "/" && publicDemo);
   const readyz = useReadyz(!demoPath);
@@ -141,14 +142,18 @@ export function Shell() {
     : "No key";
 
   const engine = demoPath
-    ? { tone: "warn" as const, label: "Showcase mode" }
+    ? publicSandbox
+      ? { tone: "completed" as const, label: "Public sandbox" }
+      : { tone: "warn" as const, label: "Read-only preview" }
     : !reachable
     ? { tone: "negative" as const, label: "Control plane offline" }
     : ready
       ? { tone: "completed" as const, label: "Engine healthy" }
       : { tone: "warn" as const, label: "Engine degraded" };
   const detail = demoPath
-    ? "illustrative scenarios · no live API calls"
+    ? publicSandbox
+      ? "temporary isolated runs · synthetic side effects"
+      : "no operator key · connect to inspect live data"
     : !reachable
     ? "start the control service or check the proxy"
     : readyReason === "relay_lag"
@@ -278,7 +283,9 @@ export function Shell() {
                       title={
                         role
                           ? `Presented key acts with the ${role} role`
-                          : "No API key presented"
+                          : publicSandbox
+                            ? "Operator key not set; the public sandbox is available"
+                            : "No API key presented"
                       }
                     >
                       <span
@@ -310,7 +317,9 @@ export function Shell() {
                       <span className="block truncate text-[11px] font-normal text-muted-foreground">
                         {settings.key
                           ? `Key label “${settings.key.label}” · ${role ?? "role not declared"}`
-                          : "No key presented — /v1 reads answer 401"}
+                          : publicSandbox
+                            ? "Public sandbox is available; operator /v1 reads need a key"
+                            : "No key presented — /v1 reads answer 401"}
                       </span>
                     </DropdownMenuLabel>
                     <DropdownMenuSeparator />

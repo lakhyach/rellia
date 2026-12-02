@@ -209,7 +209,7 @@ export function Demo() {
             When work gets messy, see exactly what happened.
           </h1>
           <p className="max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
-            Rellia coordinates multi-step workflows with durable state, retries, compensation, and an operator ledger. Explore a labeled example before connecting to a real workspace.
+            Rellia coordinates multi-step workflows with durable state, retries, compensation, and an operator ledger. Run a private synthetic sandbox before connecting to a real workspace.
           </p>
         </div>
         <div className="surface-card grid grid-cols-3 divide-x divide-border/60 rounded-2xl px-2 py-4 sm:px-4">
