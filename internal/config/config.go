@@ -129,7 +129,7 @@ const (
 	keyKafkaTLS           = "FATHOM_KAFKA_TLS"
 	keyKafkaSASLMechanism = "FATHOM_KAFKA_SASL_MECHANISM"
 	keyKafkaSASLUsername  = "FATHOM_KAFKA_SASL_USERNAME"
-	keyKafkaSASLSecret    = "FATHOM_KAFKA_SASL_PASSWORD"
+	keyKafkaSASLPassEnv   = "FATHOM_KAFKA_SASL_PASSWORD"
 	keyRelayID            = "FATHOM_RELAY_ID"
 	keyWorkerID           = "FATHOM_WORKER_ID"
 	keyReadyMaxOutbox     = "FATHOM_READY_MAX_OUTBOX_AGE"
@@ -244,7 +244,7 @@ func Load(getenv func(string) (string, bool)) (Config, error) {
 
 	mechanism, hasMechanism := lookup(getenv, keyKafkaSASLMechanism)
 	username, hasUsername := lookup(getenv, keyKafkaSASLUsername)
-	password, hasPassword := lookup(getenv, keyKafkaSASLSecret)
+	password, hasPassword := lookup(getenv, keyKafkaSASLPassEnv)
 	if hasMechanism {
 		cfg.KafkaSASLMechanism = strings.ToUpper(strings.TrimSpace(mechanism))
 	}
