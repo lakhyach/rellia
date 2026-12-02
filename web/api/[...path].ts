@@ -19,8 +19,10 @@ export default async function handler(
     return;
   }
 
+  const incoming = new URL(req.url ?? "/", "https://vercel.invalid");
   const rawPath = req.query?.path;
-  const path = Array.isArray(rawPath) ? rawPath.join("/") : rawPath;
+  const queryPath = Array.isArray(rawPath) ? rawPath.join("/") : rawPath;
+  const path = (queryPath || incoming.pathname.replace(/^\/api\/?/, "")).replace(/^\/+/, "");
   if (!path || !(path === "healthz" || path === "readyz" || path === "metrics" || path.startsWith("v1/"))) {
     res.statusCode = 404;
     res.end();
@@ -42,7 +44,6 @@ export default async function handler(
   }
 
   const target = new URL(`/${path}`, origin);
-  const incoming = new URL(req.url ?? "/", "https://vercel.invalid");
   incoming.searchParams.forEach((value, key) => target.searchParams.append(key, value));
 
   try {
