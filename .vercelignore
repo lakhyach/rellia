@@ -1,0 +1,22 @@
+# This Vercel project builds from the web/ root directory.
+# Keep local data, backend build artifacts, and credentials out of upload bundles.
+/.artifacts/
+/.playwright-mcp/
+/bin/
+/local/
+/internal/
+/cmd/
+/db/
+/deploy/
+/docs/
+/scripts/
+/tools/
+/fathom.exe
+/*.env
+/.env
+/.env.*
+/web/node_modules/
+/web/dist/
+/web/.vercel/
+/web/.env
+/web/.env.*
