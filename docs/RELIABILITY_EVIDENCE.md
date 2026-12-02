@@ -26,6 +26,18 @@ After deploying migrations and backend code, run this from PowerShell:
 
 Use `-BaseUrl` to measure another deployment. The script creates one temporary demo session, runs each deterministic scenario once, and prints only the scenario, terminal state, elapsed response time, event count, and step count. It does not print the bearer token or run identifiers. Measurements include the Vercel proxy, Render wake-up time, database, and weather provider; repeat after the service is warm if you want to distinguish cold-start latency from steady state. These observations describe that run and are not an uptime guarantee or load test.
 
+### Production smoke run — December 2, 2026
+
+The public production URL `https://rellia-workflow.vercel.app` was exercised through its same-origin proxy. Each scenario ran once in a newly created temporary session:
+
+| Scenario | Result | Response | Events | Steps |
+| --- | --- | ---: | ---: | ---: |
+| Successful completion | `COMPLETED` | 5,267.2 ms | 7 | 4 |
+| Transient failure and retry | `COMPLETED` | 4,773.5 ms | 9 | 4 |
+| Failure and manual recovery | `FAILED_MANUAL` | 4,846.9 ms | 7 | 4 |
+
+The retry scenario recorded an unavailable weather response and continued with the documented fallback. These are three individual observations, not percentile or load-test results. A separate browser smoke check received `201` for session creation and run creation, `200` for history and reset, and reported no browser console errors.
+
 ## Operational limits
 
 - Render Free may sleep or restart; first-request duration is not representative of a warm service.
