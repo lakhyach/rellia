@@ -22,7 +22,8 @@ export default async function handler(
   const incoming = new URL(req.url ?? "/", "https://vercel.invalid");
   const rawPath = req.query?.path;
   const queryPath = Array.isArray(rawPath) ? rawPath.join("/") : rawPath;
-  const path = (queryPath || incoming.pathname.replace(/^\/api\/?/, "")).replace(/^\/+/, "");
+  const urlPath = incoming.pathname.replace(/^\/api\/?/, "");
+  const path = (urlPath || queryPath || "").replace(/^\/+/, "");
   if (!path || !(path === "healthz" || path === "readyz" || path === "metrics" || path.startsWith("v1/"))) {
     res.statusCode = 404;
     res.end();
