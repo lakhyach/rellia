@@ -8,6 +8,8 @@
 
 **Live demo:** [rellia-workflow.vercel.app](https://rellia-workflow.vercel.app) · **Repository:** [github.com/lakhyach/rellia](https://github.com/lakhyach/rellia)
 
+**Start here:** [Try the public sandbox](https://rellia-workflow.vercel.app/demo) · [Architecture](docs/ARCHITECTURE_DECISIONS.md) · [Local setup](docs/DEVELOPMENT.md) · [Security](SECURITY.md) · [Reliability evidence](docs/RELIABILITY_EVIDENCE.md)
+
 > The public sandbox is safe to explore. Each browser session has its own temporary identity, isolated rows, and an eight-run limit. Booking and payment steps are deterministic simulations; no reservation or money movement occurs. Operator data remains protected behind the separate API-key boundary.
 
 ## Product tour
@@ -15,6 +17,19 @@
 The public **Demo** screen runs success, retry, and failed-compensation scenarios through Rellia's state machine. Each run gets a private event timeline and step snapshot that are persisted for up to two hours. Optional weather context comes from the read-only [Open-Meteo API](https://open-meteo.com/) using one of four fixed cities; no location is collected from the visitor.
 
 The **Operations** cockpit is for an authorized operator: workflow overview and detail, attempts, event history, dead-letter queue, health, metrics, and connection settings. It requires an operator key and does not expose the shared service database to public visitors.
+
+## Product visuals
+
+The screenshots below were captured from the live production demo. The desktop view shows a completed retry scenario with its persisted step and event history; the mobile view shows the responsive public sandbox.
+
+![Rellia live demo on desktop, showing the isolated retry workflow and event ledger](docs/assets/rellia-demo-desktop.png)
+
+<details>
+<summary>View the mobile experience</summary>
+
+![Rellia public workflow sandbox on a mobile screen](docs/assets/rellia-demo-mobile.png)
+
+</details>
 
 ## Capabilities
 
@@ -141,6 +156,7 @@ The sandbox state-machine tests run without a database or external provider. Dat
 
 ## Further reading
 
+- [Documentation index](docs/README.md)
 - [Architecture decisions](docs/ARCHITECTURE_DECISIONS.md)
 - [Workflow state machine](docs/WORKFLOW_STATE_MACHINE.md)
 - [Data and API contracts](docs/DATA_AND_API_CONTRACTS.md)

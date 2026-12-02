@@ -75,23 +75,23 @@ func writeProblem(w http.ResponseWriter, r *http.Request, log *slog.Logger, p Pr
 
 // problem constructors — the stable code set is exactly DATA §B.
 func problemValidation(detail string, fields ...FieldError) Problem {
-	return Problem{Type: "https://fathom.dev/errors/validation", Title: "Validation failed",
+	return Problem{Type: "https://rellia-workflow.vercel.app/problems/validation", Title: "Validation failed",
 		Status: http.StatusUnprocessableEntity, Code: "VALIDATION_FAILED", Detail: detail, Errors: fields}
 }
 
 func problemBadRequest(code, detail string) Problem {
-	return Problem{Type: "https://fathom.dev/errors/bad-request", Title: "Bad request",
+	return Problem{Type: "https://rellia-workflow.vercel.app/problems/bad-request", Title: "Bad request",
 		Status: http.StatusBadRequest, Code: code, Detail: detail}
 }
 
 func problemNotFound(what, id string) Problem {
-	return Problem{Type: "https://fathom.dev/errors/not-found", Title: "Resource not found",
+	return Problem{Type: "https://rellia-workflow.vercel.app/problems/not-found", Title: "Resource not found",
 		Status: http.StatusNotFound, Code: what + "_NOT_FOUND", Detail: "no " + what + " exists with the given id",
 		Extra: map[string]any{"id": id}}
 }
 
 func problemInternal() Problem {
-	return Problem{Type: "https://fathom.dev/errors/internal", Title: "Internal error",
+	return Problem{Type: "https://rellia-workflow.vercel.app/problems/internal", Title: "Internal error",
 		Status: http.StatusInternalServerError, Code: "INTERNAL",
 		Detail: "the request could not be completed; the failure is recorded server-side"}
 }

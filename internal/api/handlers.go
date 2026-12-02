@@ -81,7 +81,7 @@ func (s *Server) createWorkflow(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		var dne postgres.DefinitionNotFoundError
 		if errors.As(err, &dne) {
-			writeProblem(w, r, s.log, Problem{Type: "https://fathom.dev/errors/not-found", Title: "Resource not found",
+			writeProblem(w, r, s.log, Problem{Type: "https://rellia-workflow.vercel.app/problems/not-found", Title: "Resource not found",
 				Status: http.StatusNotFound, Code: "DEFINITION_NOT_FOUND",
 				Detail: "no active definition with that name", Extra: map[string]any{"def_name": req.DefName}})
 			return
@@ -115,12 +115,12 @@ func (s *Server) createWorkflow(w http.ResponseWriter, r *http.Request) {
 		var awe postgres.ActiveWorkflowError
 		switch {
 		case errors.As(err, &ice):
-			writeProblem(w, r, s.log, Problem{Type: "https://fathom.dev/errors/conflict", Title: "Idempotency conflict",
+			writeProblem(w, r, s.log, Problem{Type: "https://rellia-workflow.vercel.app/problems/conflict", Title: "Idempotency conflict",
 				Status: http.StatusUnprocessableEntity, Code: "IDEMPOTENCY_CONFLICT",
 				Detail: "this Idempotency-Key was already used with a different create request",
 				Extra:  map[string]any{"idempotency_key": key}})
 		case errors.As(err, &awe):
-			writeProblem(w, r, s.log, Problem{Type: "https://fathom.dev/errors/conflict", Title: "Active workflow exists",
+			writeProblem(w, r, s.log, Problem{Type: "https://rellia-workflow.vercel.app/problems/conflict", Title: "Active workflow exists",
 				Status: http.StatusConflict, Code: "ACTIVE_WORKFLOW_FOR_KEY",
 				Detail: "an active workflow already exists for this business key",
 				Extra:  map[string]any{"conflicting_workflow_id": awe.ExistingID}})
@@ -404,15 +404,15 @@ func (s *Server) failAction(w http.ResponseWriter, r *http.Request, err error, i
 		writeProblem(w, r, s.log, problemNotFound("WORKFLOW", idStr))
 	case errors.As(err, &ce):
 		v := ce.Actual
-		writeProblem(w, r, s.log, Problem{Type: "https://fathom.dev/errors/conflict", Title: "Version conflict",
+		writeProblem(w, r, s.log, Problem{Type: "https://rellia-workflow.vercel.app/problems/conflict", Title: "Version conflict",
 			Status: http.StatusConflict, Code: "CONFLICT_RETRY", Version: &v,
 			Detail: "the workflow advanced since the version you sent; retry against the current version"})
 	case errors.As(err, &tie):
-		writeProblem(w, r, s.log, Problem{Type: "https://fathom.dev/errors/conflict", Title: "Action refused",
+		writeProblem(w, r, s.log, Problem{Type: "https://rellia-workflow.vercel.app/problems/conflict", Title: "Action refused",
 			Status: http.StatusConflict, Code: conflictCode,
 			Detail: "the workflow is terminal (" + string(tie.State) + ") and immutable"})
 	case errors.As(err, &ite):
-		writeProblem(w, r, s.log, Problem{Type: "https://fathom.dev/errors/conflict", Title: "Action refused",
+		writeProblem(w, r, s.log, Problem{Type: "https://rellia-workflow.vercel.app/problems/conflict", Title: "Action refused",
 			Status: http.StatusConflict, Code: conflictCode, Detail: ite.Reason})
 	default:
 		s.failInternal(w, r, err, "operator action")
@@ -556,7 +556,7 @@ func (s *Server) resolveDeadLetter(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if strings.TrimSpace(req.Reason) == "" || len(req.Reason) > 2000 {
-		writeProblem(w, r, s.log, Problem{Type: "https://fathom.dev/errors/validation", Title: "Validation failed",
+		writeProblem(w, r, s.log, Problem{Type: "https://rellia-workflow.vercel.app/problems/validation", Title: "Validation failed",
 			Status: http.StatusUnprocessableEntity, Code: "REASON_REQUIRED",
 			Detail: "every operator resolution needs a recorded reason (1..2000 characters)"})
 		return
@@ -575,24 +575,24 @@ func (s *Server) resolveDeadLetter(w http.ResponseWriter, r *http.Request) {
 		case errors.As(err, &dne):
 			writeProblem(w, r, s.log, problemNotFound("DEAD_LETTER", dlID))
 		case errors.As(err, &dre):
-			writeProblem(w, r, s.log, Problem{Type: "https://fathom.dev/errors/conflict", Title: "Already resolved",
+			writeProblem(w, r, s.log, Problem{Type: "https://rellia-workflow.vercel.app/problems/conflict", Title: "Already resolved",
 				Status: http.StatusConflict, Code: "ALREADY_RESOLVED", Detail: "this dead-letter item is closed",
 				Extra: map[string]any{"dead_letter_id": dlID}})
 		case errors.As(err, &ce):
 			v := ce.Actual
-			writeProblem(w, r, s.log, Problem{Type: "https://fathom.dev/errors/conflict", Title: "Version conflict",
+			writeProblem(w, r, s.log, Problem{Type: "https://rellia-workflow.vercel.app/problems/conflict", Title: "Version conflict",
 				Status: http.StatusConflict, Code: "CONFLICT_RETRY", Version: &v,
 				Detail: "the workflow advanced since the version you read; retry against the current version"})
 		case errors.As(err, &nfe):
-			writeProblem(w, r, s.log, Problem{Type: "https://fathom.dev/errors/not-found", Title: "Resource not found",
+			writeProblem(w, r, s.log, Problem{Type: "https://rellia-workflow.vercel.app/problems/not-found", Title: "Resource not found",
 				Status: http.StatusNotFound, Code: "WORKFLOW_NOT_FOUND",
 				Detail: "the workflow referenced by this dead-letter item no longer exists"})
 		case errors.As(err, &tie):
-			writeProblem(w, r, s.log, Problem{Type: "https://fathom.dev/errors/conflict", Title: "Action refused",
+			writeProblem(w, r, s.log, Problem{Type: "https://rellia-workflow.vercel.app/problems/conflict", Title: "Action refused",
 				Status: http.StatusConflict, Code: "NOT_RESOLVABLE",
 				Detail: "the workflow is terminal (" + string(tie.State) + ") and immutable"})
 		case errors.As(err, &ite):
-			writeProblem(w, r, s.log, Problem{Type: "https://fathom.dev/errors/conflict", Title: "Action refused",
+			writeProblem(w, r, s.log, Problem{Type: "https://rellia-workflow.vercel.app/problems/conflict", Title: "Action refused",
 				Status: http.StatusConflict, Code: "NOT_RESOLVABLE", Detail: ite.Reason})
 		default:
 			s.failInternal(w, r, err, "dlq resolve")
@@ -658,7 +658,7 @@ func (s *Server) registerDefinition(w http.ResponseWriter, r *http.Request) {
 		case errors.As(err, &de):
 			writeProblem(w, r, s.log, problemValidation("the step document is invalid: "+de.Reason))
 		case errors.As(err, &dce):
-			writeProblem(w, r, s.log, Problem{Type: "https://fathom.dev/errors/conflict", Title: "Definition exists",
+			writeProblem(w, r, s.log, Problem{Type: "https://rellia-workflow.vercel.app/problems/conflict", Title: "Definition exists",
 				Status: http.StatusConflict, Code: "DEFINITION_EXISTS",
 				Detail: "definitions are immutable; register a new version instead",
 				Extra:  map[string]any{"name": dce.Name, "version": dce.Version}})

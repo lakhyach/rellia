@@ -16,6 +16,20 @@ This note links claims to checks a reviewer can run. It intentionally records no
 
 The database integration suite is opt-in. Set `FATHOM_TEST_DATABASE_URL` only to a disposable PostgreSQL database before running the integration-tagged tests. Never point a destructive test harness at the hosted database.
 
+### Disposable database run — December 2, 2026
+
+With Docker Desktop running, the storage integration suite passed against a fresh
+PostgreSQL 17 container bound to `127.0.0.1:55432`:
+
+~~~powershell
+go test -count=1 -tags integration ./internal/store/...
+~~~
+
+The run applied migrations 0001–0004, checked migration down/up, and exercised
+workflow persistence, sandbox event history, idempotency, reset, and cross-session
+isolation. The temporary container was removed after the test. This does not use
+or modify the hosted Supabase database.
+
 ## Measure the deployed sandbox
 
 After deploying migrations and backend code, run this from PowerShell:

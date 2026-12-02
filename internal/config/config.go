@@ -1,4 +1,4 @@
-// Package config establishes the configuration-loading boundary for Fathom.
+// Package config establishes the configuration-loading boundary for Rellia.
 //
 // Configuration is sourced exclusively from the environment so that no real
 // secret is ever committed to the repository or embedded in source. Values

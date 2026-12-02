@@ -132,14 +132,14 @@ func (k *Keys) Authn(next http.Handler, log *slog.Logger) http.Handler {
 		h := r.Header.Get("Authorization")
 		token, ok := strings.CutPrefix(h, "Bearer ")
 		if !ok || token == "" {
-			writeProblem(w, r, log, Problem{Type: "https://fathom.dev/errors/unauthenticated",
+			writeProblem(w, r, log, Problem{Type: "https://rellia-workflow.vercel.app/problems/unauthenticated",
 				Title: "Unauthenticated", Status: http.StatusUnauthorized, Code: "UNAUTHENTICATED",
 				Detail: "Authorization: Bearer <api-key> is required"})
 			return
 		}
 		cred, found := k.lookup(token)
 		if !found {
-			writeProblem(w, r, log, Problem{Type: "https://fathom.dev/errors/unauthenticated",
+			writeProblem(w, r, log, Problem{Type: "https://rellia-workflow.vercel.app/problems/unauthenticated",
 				Title: "Unauthenticated", Status: http.StatusUnauthorized, Code: "UNAUTHENTICATED",
 				Detail: "the presented key is not recognized"})
 			return
@@ -177,7 +177,7 @@ func Require(min Role, h http.HandlerFunc, log *slog.Logger) http.HandlerFunc {
 			return
 		}
 		if cred.Role < min {
-			writeProblem(w, r, log, Problem{Type: "https://fathom.dev/errors/forbidden",
+			writeProblem(w, r, log, Problem{Type: "https://rellia-workflow.vercel.app/problems/forbidden",
 				Title: "Forbidden", Status: http.StatusForbidden, Code: "FORBIDDEN_ROLE",
 				Detail: "this operation requires a higher role than the presented key carries"})
 			return
@@ -250,7 +250,7 @@ func (rl *RateLimiter) Middleware(next http.Handler, log *slog.Logger) http.Hand
 		}
 		if allowed, retry := rl.Allow(cred.Label); !allowed {
 			w.Header().Set("Retry-After", strconv.Itoa(int(retry.Seconds())))
-			writeProblem(w, r, log, Problem{Type: "https://fathom.dev/errors/rate-limited",
+			writeProblem(w, r, log, Problem{Type: "https://rellia-workflow.vercel.app/problems/rate-limited",
 				Title: "Too many requests", Status: http.StatusTooManyRequests, Code: "RATE_LIMITED",
 				Detail: "per-key request budget exhausted; honour Retry-After"})
 			return

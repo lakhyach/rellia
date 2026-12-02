@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// TestFathom_AT12_TerminalImmutabilityProperty is the property-style check
+// TestRellia_AT12_TerminalImmutabilityProperty is the property-style check
 // mandated by the failure plan (AT-12, closes the DS-1b class): across many
 // randomised-but-deterministic interleavings of results, retries, timeouts and
 // cancels, the invariants must hold for EVERY trace:
@@ -18,7 +18,7 @@ import (
 //
 // Deterministic seed keeps CI reproducible; a nightly extended budget can raise
 // iterations without changing correctness (the plan's rule).
-func TestFathom_AT12_TerminalImmutabilityProperty(t *testing.T) {
+func TestRellia_AT12_TerminalImmutabilityProperty(t *testing.T) {
 	rng := rand.New(rand.NewSource(20261023))
 	const iterations = 2000
 	const stepsPerRun = 20

@@ -1,0 +1,47 @@
+name: Bug report
+description: Report a reproducible issue with synthetic or public demo data.
+title: "bug: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not include API keys, visitor tokens, database URLs, production records, or personal data.
+        For security vulnerabilities, use the private reporting link in SECURITY.md instead.
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe the behavior and where it occurred.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Reproduction steps
+      description: Use synthetic data and list exact steps.
+      placeholder: |
+        1. Open the public demo
+        2. Choose a scenario
+        3. Run it
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: Observed behavior
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Browser, OS, or commit
+      description: Include versions when known.
+    validations:
+      required: false

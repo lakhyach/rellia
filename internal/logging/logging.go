@@ -1,4 +1,4 @@
-// Package logging provides the structured-logging foundation for Fathom.
+// Package logging provides the structured-logging foundation for Rellia.
 //
 // It builds a JSON slog logger at a configured level and wraps the handler with
 // a redaction layer so that attributes whose keys resemble credentials (password,

@@ -6,7 +6,7 @@ Provenance record for Rellia. Every license statement below was **verified by re
 
 - **Project:** `semotpan/saga-orchestration-go` @ commit `82a3af1` — https://github.com/semotpan/saga-orchestration-go
 - **License:** MIT, `Copyright (c) 2023 Serghei Motpan` 🔬 (read from `LICENSE`, 21 lines)
-- **Our license:** MIT, `Copyright (c) 2026 Lakhyajit Changmai`, with an attribution paragraph naming the upstream (recorded in `LICENSE`) — satisfies the MIT notice-retention obligation *and* the portfolio-honesty obligation.
+- **Our license:** MIT, `Copyright (c) 2026 Lakhyajit Changmai` (canonical license text in the root `LICENSE`). This provenance note acknowledges design inspiration; it is not an additional license condition.
 
 ### Reuse ledger (normative — update this table before any code from elsewhere lands)
 

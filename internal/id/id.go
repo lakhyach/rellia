@@ -1,4 +1,4 @@
-// Package id is Fathom's identifier policy.
+// Package id is Rellia's identifier policy.
 //
 // The data contract (docs/DATA_AND_API_CONTRACTS.md) requires time-ordered,
 // globally unique identifiers for workflows, steps, events, and inbox keys.

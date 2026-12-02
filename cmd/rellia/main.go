@@ -1,4 +1,4 @@
-// Command fathom runs the Fathom workflow engine.
+// Command rellia runs the Rellia workflow engine.
 //
 // Phase 5 turns the Phase-4 lifecycle shell into the real wiring described in
 // PHASE_5_SPEC_CHECKLIST gap 6: ONE binary, four modes selected by FATHOM_MODE

@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability privately
+    url: https://github.com/lakhyach/rellia/security/advisories/new
+    about: Do not disclose exploitable issues, credentials, or production data in a public issue.

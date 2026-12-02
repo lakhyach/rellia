@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// TestFathom_DS1_ReplayedEventsDoNotAbortCompleted reproduces the upstream
+// TestRellia_DS1_ReplayedEventsDoNotAbortCompleted reproduces the upstream
 // class of defect (DS-1 in RELIABILITY_AND_FAILURE_TEST_PLAN.md): a warm
 // orchestrator that trusts inbound events unconditionally can be dragged out
 // of a terminal state by a late or replayed message — e.g. a replayed failure
@@ -17,7 +17,7 @@ import (
 // earlier-attempt failure, a re-authored fresh-ID failure, and a compensator
 // result. None of them may mutate the workflow or enqueue durable side effects.
 // Closes DS-1.
-func TestFathom_DS1_ReplayedEventsDoNotAbortCompleted(t *testing.T) {
+func TestRellia_DS1_ReplayedEventsDoNotAbortCompleted(t *testing.T) {
 	wf := twoStepStarted(t)
 
 	// Happy path to COMPLETED: step0 succeeds, step1 succeeds.

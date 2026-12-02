@@ -1,4 +1,4 @@
-// Package app wires the Fathom process: it holds validated configuration and a
+// Package app wires the Rellia process: it holds validated configuration and a
 // logger, manages a set of components, and runs a context-driven lifecycle with
 // graceful shutdown.
 //
@@ -55,7 +55,7 @@ func (a *App) Register(c Component) {
 // returns the joined shutdown errors (context.Canceled is treated as a clean
 // stop and not reported as an error).
 func (a *App) Run(ctx context.Context) error {
-	a.logger.Info("fathom starting",
+	a.logger.Info("rellia starting",
 		"env", string(a.cfg.Environment),
 		"listen", a.cfg.HTTPListenAddr,
 		"components", len(a.components),
@@ -83,7 +83,7 @@ func (a *App) shutdown() error {
 			}
 		}
 	}
-	a.logger.Info("fathom stopped")
+	a.logger.Info("rellia stopped")
 	return errors.Join(errs...)
 }
 

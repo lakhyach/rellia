@@ -1,4 +1,4 @@
-// Package tracing implements the contract-level W3C trace context Fathom
+// Package tracing implements the contract-level W3C trace context Rellia
 // propagates (PRODUCT REQ-OP-6, DATA §E): a `traceparent` header value is
 // minted at each durable transition and carried unchanged into the outbox
 // envelope, so every event and audit row of one workflow run shares a trace

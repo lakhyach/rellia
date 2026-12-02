@@ -1,4 +1,4 @@
-// Package db carries the versioned PostgreSQL migrations for the Fathom
+// Package db carries the versioned PostgreSQL migrations for the Rellia
 // control plane. The SQL files are embedded so the compiled binary (and the
 // integration tests) never depend on the checkout layout at runtime.
 package db

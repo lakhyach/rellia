@@ -34,7 +34,7 @@ export interface RequestOptions {
   okStatuses?: number[];
 }
 
-export class FathomClient {
+export class RelliaClient {
   private cfg: ClientConfig;
   constructor(cfg: ClientConfig) {
     this.cfg = cfg;

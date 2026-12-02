@@ -1,4 +1,4 @@
-// Package engine is Fathom's pure workflow state machine.
+// Package engine is Rellia's pure workflow state machine.
 //
 // It is the single source of truth for engine semantics, implementing the
 // transition table in docs/WORKFLOW_STATE_MACHINE.md as a deterministic
