@@ -81,7 +81,7 @@ Keep the API bound to the explicit production opt-in `FATHOM_PUBLIC_API=true` on
 
 Deploy the frontend from `web/` on Vercel with `npm run build` and `dist` as the output directory. Set `FATHOM_API_ORIGIN` in Vercel to the HTTPS origin of the Render API service. The Vercel function under `web/api/` proxies only the Fathom health, metrics, and versioned API routes. Do not put a Render API key or the database URL in Vercel.
 
-The site can be public, but API operations require a bearer key entered by the operator in Settings. Do not publish a shared admin key: the current app does not provide per-visitor accounts or tenant isolation, so giving every visitor a key would grant access to the same shared workflow database. Public self-service testing needs an identity and data-isolation layer before it is safe to enable.
+The public homepage opens a clearly labeled, interactive walkthrough with synthetic success, retry, and manual-recovery examples. It is isolated from the live database and makes no API writes. Visitors without a key are kept on the showcase and cannot see the operator workspace. To inspect a real workspace, an operator enters their own bearer key in Settings; never publish or share an admin key. The product is single-tenant and does not provide per-visitor accounts or data isolation, so public self-service workflow creation is not enabled.
 
 ## Verify changes
 

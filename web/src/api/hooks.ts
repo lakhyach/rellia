@@ -176,11 +176,12 @@ export function useDlq(params: ListDlqParams = {}) {
   });
 }
 
-export function useDefinitions() {
+export function useDefinitions(enabled = true) {
   const api = useApi();
   return useQuery<Definition[]>({
     queryKey: ["definitions"],
     queryFn: ({ signal }) => api.listDefinitions(undefined, signal),
+    enabled,
     refetchInterval: POLL.list,
   });
 }

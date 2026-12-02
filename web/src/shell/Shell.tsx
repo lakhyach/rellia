@@ -19,6 +19,7 @@ import {
   ListChecks,
   MailWarning,
   Menu,
+  Play,
   Plus,
   ScrollText,
   Search,
@@ -56,6 +57,7 @@ import { cn } from "@/lib/utils";
 
 const NAV = [
   { to: "/", label: "Overview", Icon: LayoutDashboard, end: true },
+  { to: "/demo", label: "Demo", Icon: Play, end: true },
   { to: "/workflows", label: "Workflows", Icon: ListChecks },
   { to: "/dlq", label: "Dead Letter", Icon: MailWarning },
   { to: "/events", label: "Events & Audit", Icon: ScrollText },
@@ -131,6 +133,9 @@ export function Shell() {
   };
 
   const role = settings.key?.role;
+  const publicDemo = !settings.key;
+  const demoPath =
+    location.pathname === "/demo" || (location.pathname === "/" && publicDemo);
   const roleLabel = role
     ? role.charAt(0).toUpperCase() + role.slice(1)
     : "No key";
@@ -207,11 +212,12 @@ export function Shell() {
                 <Menu className="size-5" />
               </Button>
 
-              <form
-                className="relative flex h-10 min-w-0 max-w-[440px] flex-1 items-center"
-                role="search"
-                onSubmit={onSearch}
-              >
+              {!publicDemo && (
+                <form
+                  className="relative flex h-10 min-w-0 max-w-[440px] flex-1 items-center"
+                  role="search"
+                  onSubmit={onSearch}
+                >
                 <Search
                   className="pointer-events-none absolute left-3.5 size-4 text-muted-foreground"
                   aria-hidden="true"
@@ -230,26 +236,29 @@ export function Shell() {
                 >
                   /
                 </kbd>
-              </form>
+                </form>
+              )}
 
               <div className="ml-auto flex items-center gap-2">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="hidden h-10 gap-2 rounded-full border border-border/70 bg-canvas/60 px-3.5 text-sm font-medium text-muted-foreground hover:bg-canvas hover:text-foreground md:inline-flex"
-                  onClick={() => setPalette(true)}
-                  aria-label="Open command menu"
-                  aria-haspopup="dialog"
-                >
-                  <Sparkles className="size-4" />
-                  Commands
-                  <kbd
-                    className="rounded-md border border-border/70 bg-chip px-1.5 font-mono text-[10px]"
-                    aria-hidden="true"
+                {!publicDemo && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="hidden h-10 gap-2 rounded-full border border-border/70 bg-canvas/60 px-3.5 text-sm font-medium text-muted-foreground hover:bg-canvas hover:text-foreground md:inline-flex"
+                    onClick={() => setPalette(true)}
+                    aria-label="Open command menu"
+                    aria-haspopup="dialog"
                   >
-                    ⌘K
-                  </kbd>
-                </Button>
+                    <Sparkles className="size-4" />
+                    Commands
+                    <kbd
+                      className="rounded-md border border-border/70 bg-chip px-1.5 font-mono text-[10px]"
+                      aria-hidden="true"
+                    >
+                      ⌘K
+                    </kbd>
+                  </Button>
+                )}
 
                 {/* key identity — the reference's avatar slot, used honestly */}
                 <DropdownMenu>
@@ -345,20 +354,22 @@ export function Shell() {
                   </DropdownMenuContent>
                 </DropdownMenu>
 
-                <Button
-                  size="sm"
-                  className="h-10 rounded-full px-4 font-semibold"
-                  onClick={() => setCreating(true)}
-                  aria-label="New workflow"
-                >
-                  <Plus className="size-4" />
-                  <span className="hidden sm:inline">New workflow</span>
-                  <span className="sm:hidden">New</span>
-                </Button>
+                {settings.key && (
+                  <Button
+                    size="sm"
+                    className="h-10 rounded-full px-4 font-semibold"
+                    onClick={() => setCreating(true)}
+                    aria-label="New workflow"
+                  >
+                    <Plus className="size-4" />
+                    <span className="hidden sm:inline">New workflow</span>
+                    <span className="sm:hidden">New</span>
+                  </Button>
+                )}
               </div>
             </header>
 
-            {!settings.key && (
+            {!settings.key && !demoPath && (
               <div
                 className="mx-1 mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-st-warn/30 bg-st-warn/10 px-4 py-2.5 text-sm text-foreground/90"
                 role="status"
@@ -396,11 +407,11 @@ export function Shell() {
           </div>
         </div>
 
-        <CommandMenu
+        {settings.key && <CommandMenu
           open={palette}
           onClose={() => setPalette(false)}
           onNewWorkflow={() => setCreating(true)}
-        />
+        />}
         {creating && <CreateWorkflowModal onClose={() => setCreating(false)} />}
       </div>
     </TooltipProvider>
@@ -484,7 +495,10 @@ function RailContent({
         )}
         aria-label="Primary"
       >
-        {NAV.map(({ to, label, Icon, end }) => {
+        {(keyLabel
+          ? NAV
+          : NAV.filter((item) => item.to === "/demo" || item.to === "/settings")
+        ).map(({ to, label, Icon, end }) => {
           // Radix Slot stringifies className, so NavLink's render-function form can't reach it.
           const active = end
             ? pathname === to

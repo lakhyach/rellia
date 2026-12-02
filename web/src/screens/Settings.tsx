@@ -372,7 +372,7 @@ function DefinitionsPanel({
   canRegister: boolean;
   hasKey: boolean;
 }) {
-  const defs = useDefinitions();
+  const defs = useDefinitions(hasKey);
   const register = useRegisterDefinition();
   const toast = useToast();
   const [name, setName] = useState("");
@@ -419,17 +419,26 @@ function DefinitionsPanel({
         </div>
 
         <TabsContent value="registry" className="mt-0">
-          {defs.isLoading && (
+          {!hasKey && (
+            <div className="p-5">
+              <EmptyState
+                icon={<ShieldAlert className="size-5" />}
+                title="Private operator registry"
+                hint="Connect your own API key to inspect or register definitions. Public demo examples are synthetic and isolated."
+              />
+            </div>
+          )}
+          {hasKey && defs.isLoading && (
             <div className="p-5">
               <LoadingRows rows={3} />
             </div>
           )}
-          {defs.isError && (
+          {hasKey && defs.isError && (
             <div className="p-5">
               <ErrorState error={defs.error} />
             </div>
           )}
-          {defs.data && defs.data.length === 0 && (
+          {hasKey && defs.data && defs.data.length === 0 && (
             <div className="p-5">
               <EmptyState
                 icon={<Database className="size-5" />}
@@ -438,7 +447,7 @@ function DefinitionsPanel({
               />
             </div>
           )}
-          {defs.data && defs.data.length > 0 && (
+          {hasKey && defs.data && defs.data.length > 0 && (
             /* min-width keeps every column readable; the shadcn table container
                scrolls horizontally instead of squeezing "Registered" away. */
             <Table className="min-w-[620px]">
