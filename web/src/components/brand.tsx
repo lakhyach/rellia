@@ -1,7 +1,7 @@
-/* Fathom mark: a luminous depth pin above three steady contour lines. */
+/* Rellia mark: two coordinated paths joined by a bright, durable center. */
 import type { SVGProps } from "react";
 
-export function FathomMark({
+export function RelliaMark({
   size = 24,
   ...rest
 }: SVGProps<SVGSVGElement> & { size?: number }) {
@@ -15,18 +15,15 @@ export function FathomMark({
       {...rest}
     >
       <path
-        d="M16 4.5v8.2"
-        stroke="var(--lime-bright, #aee762)"
-        strokeWidth="2.4"
-        strokeLinecap="round"
-      />
-      <circle cx="16" cy="5" r="3" fill="var(--lime-bright, #aee762)" />
-      <path
-        d="M5.5 15.2c3.1-2.3 6.6-3.4 10.5-3.4s7.4 1.1 10.5 3.4M7.8 20.1c2.5-1.5 5.2-2.3 8.2-2.3s5.7.8 8.2 2.3M10.2 24.8c1.8-.8 3.7-1.2 5.8-1.2s4 .4 5.8 1.2"
+        d="M6.5 10.5h5l4.5 5 4.5 5h5M25.5 10.5h-5L16 15.5l-4.5 5h-5"
         stroke="var(--primary, #67c352)"
-        strokeWidth="2.2"
+        strokeWidth="2.35"
         strokeLinecap="round"
+        strokeLinejoin="round"
       />
+      <circle cx="6.5" cy="10.5" r="2" fill="var(--lime-bright, #aee762)" />
+      <circle cx="25.5" cy="20.5" r="2" fill="var(--lime-bright, #aee762)" />
+      <circle cx="16" cy="15.5" r="2.4" fill="var(--lime-bright, #aee762)" />
     </svg>
   );
 }

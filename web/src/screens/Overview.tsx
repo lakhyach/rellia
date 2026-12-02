@@ -685,7 +685,7 @@ export function Overview() {
         <Panel
           title={<h2>State census</h2>}
           kicker="Durable count of every workflow"
-          source="fathom_workflows_total"
+          source="Workflow census"
         >
           {metrics.isLoading ? (
             <LoadingRows rows={4} />
@@ -787,7 +787,7 @@ export function Overview() {
         <Panel
           title={<h2>Dead letters</h2>}
           kicker="Steps the engine stopped retrying"
-          source="fathom_dlq_depth · GET /v1/dlq"
+          source="Dead-letter queue census · GET /v1/dlq"
         >
           <div className="mb-1 flex items-baseline gap-2">
             <span className="text-[30px] leading-none font-bold tracking-[-0.03em] text-foreground tabular-nums">
@@ -872,7 +872,7 @@ export function Overview() {
         <Panel
           title={<h2>Volume by definition</h2>}
           kicker="Placements per workflow definition"
-          source="fathom_workflows_total · def_name"
+          source="Workflow census · grouped by definition"
         >
           {defs.length === 0 ? (
             <p className="text-xs text-muted-foreground">

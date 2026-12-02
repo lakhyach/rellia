@@ -1,10 +1,10 @@
 # Asset attribution
 
-This document records the visual assets and libraries shipped by the Fathom cockpit. Project-owned artwork is original SVG/React code; third-party libraries remain under the licences recorded in their package metadata and upstream notices.
+This document records the visual assets and libraries shipped by the Rellia cockpit. Project-owned artwork is original SVG/React code; third-party libraries remain under the licences recorded in their package metadata and upstream notices.
 
 ## Brand identity
 
-The visible product name is **Fathom**. Its original mark is a luminous depth pin above three contour lines, drawn inline in `web/src/components/brand.tsx` and in `web/public/fathom.svg` for the browser tab. Both use the same geometry and green palette. There are no remote logo or image requests.
+The visible product name is **Rellia**. Its original mark links two coordinated paths through a bright center, drawn inline in `web/src/components/brand.tsx` and in `web/public/rellia.svg` for the browser tab. Both use the same geometry and green palette. There are no remote logo or image requests.
 
 ## Typography
 
@@ -23,4 +23,4 @@ Both font families are bundled into the frontend build through `web/src/main.tsx
 
 ## Provenance
 
-Fathom's logo and decorative KPI artwork are project-owned original work. The interface uses no hotlinked photography, externally hosted fonts, or third-party image assets. Product and implementation provenance is documented in [`ATTRIBUTION_AND_LICENSES.md`](ATTRIBUTION_AND_LICENSES.md).
+Rellia's logo and decorative KPI artwork are project-owned original work. The interface uses no hotlinked photography, externally hosted fonts, or third-party image assets. Product and implementation provenance is documented in [`ATTRIBUTION_AND_LICENSES.md`](ATTRIBUTION_AND_LICENSES.md).

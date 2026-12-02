@@ -282,10 +282,9 @@ function ConnectionDiagnostics() {
       <p className="flex items-start gap-1.5 pt-1 text-xs text-muted-foreground">
         <Plug className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
         <span>
-          Requests are same-origin and reach the API through the dev proxy (
-          <code className="font-mono">FATHOM_API_TARGET</code>). No CORS origin
-          is configured server-side, so the cockpit must be served from the
-          proxy, not a separate host.
+          Requests are same-origin and reach the API through the configured
+          local development proxy. No CORS origin is configured server-side,
+          so the cockpit must be served from the proxy, not a separate host.
         </span>
       </p>
     </div>

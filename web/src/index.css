@@ -1,9 +1,9 @@
 /* ============================================================================
-   Fathom — Phase 8 "Verdant Frame" visual system.
+   Rellia — Phase 8 "Verdant Frame" visual system.
    Derived by measurement from the operator's reference dashboard
    (.artifacts/p8/reference.png, 1200x900): every surface, accent and radius
    below is the oklch round-trip of a pixel sampled from that image, re-hued
-   where Fathom's engine semantics need a state the reference never had.
+   where workflow-engine semantics need a state the reference never had.
    Tailwind v4 + shadcn/ui token contract. Dark-only. The Phase 7
    "Glacier Glass" layer it replaces is deleted, not overridden.
    ========================================================================== */

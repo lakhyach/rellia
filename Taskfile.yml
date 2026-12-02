@@ -1,4 +1,4 @@
-# Taskfile — the cross-platform developer command surface for Fathom.
+# Taskfile — the cross-platform developer command surface for Rellia.
 #
 # Runner: go-task (v3). It works identically on Windows (Git-for-windows `sh`)
 # and Linux, so no Linux-only shell script is the sole way to build/test (§5).

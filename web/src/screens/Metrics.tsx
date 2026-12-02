@@ -302,14 +302,14 @@ export function Metrics() {
             <Panel
               title={<h2>Workflow census</h2>}
               kicker="Every workflow this store created"
-              source="fathom_workflows_total — cumulative counter, never decays"
+              source="Workflow census — current durable state"
             >
               <Donut slices={slices} total={total} />
             </Panel>
             <Panel
               title={<h2>Transitions</h2>}
               kicker="Counted per state change, newest edge last"
-              source="fathom_workflow_transitions_total · by edge"
+              source="Workflow transitions · grouped by edge"
             >
               <TransitionBars rows={transitions} />
             </Panel>
@@ -319,7 +319,7 @@ export function Metrics() {
             <Panel
               title={<h2>Ingress</h2>}
               kicker="How each inbound event was judged"
-              source="fathom_events_classified_total"
+              source="Classified workflow events"
             >
               <BarList
                 rows={classified}
@@ -329,7 +329,7 @@ export function Metrics() {
             <Panel
               title={<h2>Dead-letter depth</h2>}
               kicker="Open interventions, per class"
-              source="fathom_dlq_depth"
+              source="Dead-letter queue depth"
             >
               {dlqDepth.length === 0 ? (
                 <p className="text-xs text-muted-foreground">
@@ -342,7 +342,7 @@ export function Metrics() {
             <Panel
               title={<h2>Relay publish lag</h2>}
               kicker="Seconds from queue to publish, per relay"
-              source="fathom_relay_publish_lag_seconds"
+              source="Event relay publish lag"
             >
               {relayLag.length === 0 ? (
                 <p className="text-xs text-muted-foreground">
@@ -429,21 +429,21 @@ export function Metrics() {
           <Panel
             title={<h2>Raw series</h2>}
             kicker="Every sample in this scrape"
-            source="fathom_* series, scraped verbatim"
+            source="Engine metric series, scraped verbatim"
             bodyClass="p-0"
           >
             {rawRows.length === 0 ? (
               <div className="p-5">
                 <EmptyState
                   icon={<TriangleAlert className="size-5" />}
-                  title="No fathom_-prefixed series yet"
+                  title="No engine metric series yet"
                   hint="The process registers its metric series once the engine has state to report."
                 />
               </div>
             ) : (
               <Table>
                 <caption className="sr-only">
-                  All <code>fathom_</code>-prefixed metric series in this scrape
+                  All workflow-engine metric series in this scrape
                 </caption>
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">

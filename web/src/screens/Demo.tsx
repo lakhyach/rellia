@@ -145,7 +145,7 @@ export function Demo() {
             When work gets messy, see exactly what happened.
           </h1>
           <p className="max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
-            Fathom coordinates multi-step workflows with durable state, retries, compensation, and an operator ledger. Explore a labeled example before connecting to a real workspace.
+            Rellia coordinates multi-step workflows with durable state, retries, compensation, and an operator ledger. Explore a labeled example before connecting to a real workspace.
           </p>
         </div>
         <div className="surface-card grid grid-cols-3 divide-x divide-border/60 rounded-2xl px-2 py-4 sm:px-4">
@@ -273,7 +273,7 @@ export function Demo() {
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
             <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Built for the failure path</p>
-            <h2 id="capabilities-title" className="mt-1 text-lg font-semibold tracking-tight">What Fathom gives operators</h2>
+            <h2 id="capabilities-title" className="mt-1 text-lg font-semibold tracking-tight">What Rellia gives operators</h2>
           </div>
           <span className="inline-flex items-center gap-1.5 text-[10px] text-muted-foreground"><CircleAlert className="size-3.5" /> Examples above are illustrative, not production records</span>
         </div>

@@ -1,4 +1,4 @@
-/* Fathom command menu (⌘K / Ctrl+K) — Built on shadcn/ui Command:
+/* Rellia command menu (⌘K / Ctrl+K) — Built on shadcn/ui Command:
    cmdk's typeahead listbox engine inside a Radix Dialog (real focus trap,
    scroll lock, restore-focus, Escape + outside-pointer dismissal handled by
    Radix). Every entry is real: fixed navigation routes, the two genuine
@@ -101,10 +101,10 @@ export function CommandMenu({
     <CommandDialog
       open={open}
       onOpenChange={(v) => !v && onClose()}
-      title="Fathom command menu"
+      title="Rellia command menu"
       className="bg-popover sm:max-w-xl"
     >
-      <Command label="Fathom command menu">
+      <Command label="Rellia command menu">
         <CommandInput
           placeholder="Jump to a page, run an action, open a recent workflow…"
           aria-label="Search commands"

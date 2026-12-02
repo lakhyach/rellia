@@ -1,4 +1,4 @@
-/* Fathom shell — Phase 8 "Verdant Frame".
+/* Rellia shell — Phase 8 "Verdant Frame".
    The reference composes the product as a device: a forest-lit atmosphere, a
    large near-black frame floating inside it, and a slim neutral rail of icons
    down the left edge. That structure is applied here once, so every route
@@ -48,7 +48,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { FathomMark } from "@/components/brand";
+import { RelliaMark } from "@/components/brand";
 import { CreateWorkflowModal } from "../components/CreateWorkflowModal";
 import { useToast } from "../components/ui";
 import { CommandMenu } from "./CommandMenu";
@@ -150,7 +150,7 @@ export function Shell() {
   const detail = demoPath
     ? "illustrative scenarios · no live API calls"
     : !reachable
-    ? "start `fathom control` or check the proxy"
+    ? "start the control service or check the proxy"
     : readyReason === "relay_lag"
       ? "readyz: relay lag over threshold"
       : readyReason === "db_unavailable"
@@ -175,7 +175,7 @@ export function Shell() {
       <div className="shell-viewport flex items-stretch justify-center p-0">
         <a
           className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-3 focus:py-1.5 focus:text-sm focus:font-semibold focus:text-primary-foreground"
-          href="#fathom-main"
+          href="#rellia-main"
         >
           Skip to content
         </a>
@@ -392,7 +392,7 @@ export function Shell() {
             )}
 
             <main
-              id="fathom-main"
+              id="rellia-main"
               className="min-h-0 flex-1 overflow-y-auto px-1 pt-1 pb-8 outline-none"
               tabIndex={-1}
             >
@@ -465,19 +465,19 @@ function RailContent({
     <div className="flex min-h-0 flex-1 flex-col items-center gap-3 py-1">
       <div className="flex shrink-0 items-center gap-2.5 self-stretch">
         <div className="grid size-11 shrink-0 place-items-center rounded-full border border-primary/45 bg-primary/12 shadow-[0_0_26px_-4px_oklch(0.735_0.174_140/45%)]">
-          <FathomMark size={24} />
+          <RelliaMark size={24} />
         </div>
         {labelled ? (
           <div className="flex min-w-0 flex-col leading-tight">
             <span className="truncate text-[15px] font-bold tracking-tight text-foreground">
-              Fathom
+              Rellia
             </span>
             <span className="truncate text-[10px] text-muted-foreground">
               Workflow Orchestration
             </span>
           </div>
         ) : (
-          <span className="sr-only">Fathom — workflow orchestration</span>
+          <span className="sr-only">Rellia — workflow orchestration</span>
         )}
         {labelled && (
           <Button

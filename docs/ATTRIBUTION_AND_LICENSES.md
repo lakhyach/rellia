@@ -1,6 +1,6 @@
 # Attribution & Licenses
 
-Provenance record for Fathom. Every license statement below was **verified by reading the license file in the resolved module cache / package registry on 2026-10-23** (🔬), not by recalling upstream READMEs.
+Provenance record for Rellia. Every license statement below was **verified by reading the license file in the resolved module cache / package registry on 2026-10-23** (🔬), not by recalling upstream READMEs.
 
 ## 1. Inspiration provenance — the audited repository
 
@@ -10,13 +10,13 @@ Provenance record for Fathom. Every license statement below was **verified by re
 
 ### Reuse ledger (normative — update this table before any code from elsewhere lands)
 
-| Component in Fathom | Relation to upstream | Verbatim code? |
+| Component in Rellia | Relation to upstream | Verbatim code? |
 | --- | --- | --- |
 | In-transaction outbox (state change + outbox row, one tx) | **concept re-implemented** from upstream (its strongest verified pattern, Phase 1 audit row 1) | **No** — different schema (`seq` identity, `published_at`, checkpoints), different code |
 | Consumer dedup recorded inside the consuming transaction (`processed_events`, `command_inbox`) | **concept re-implemented** from upstream `eventlog` (audit row 6), generalised to `(workflow, step, attempt)` + `event_id` | No |
 | Debezium Outbox EventRouter CDC topology (aggregate-type routing, `id` header as event identity) | **configuration pattern re-implemented** from upstream's verified-working connectors, modernised to Debezium 3.x | No |
 | Saga status derivation from a value set; `room.available` boolean; single-row payment table; YAML-in-CWD config; `confluent-kafka-go` v1; `httprouter` 404-on-error; compose `sleep 20` | **discarded deliberately** (each maps to a Phase 1 defect ID) | No |
-| Everything else (state machine, leases/fencing, reaper, DLQ, operator actions, SSE, cockpit, audit, tests, CI) | original to Fathom | No |
+| Everything else (state machine, leases/fencing, reaper, DLQ, operator actions, SSE, cockpit, audit, tests, CI) | original to Rellia | No |
 
 **Policy (ADR-016):** zero copied lines from upstream. If that ever changes, the copied file gets a header comment citing the source commit and this table gains a row — checked by the Phase-7 claims audit.
 
@@ -110,6 +110,6 @@ Rule: any Apache-2.0 dependency **that ships a NOTICE** requires its NOTICE text
 
 No `latest*` tags anywhere (Phase 1 DS-12 lesson); digests recorded in the compose files at Phase 3/4 and re-checked at every dependency-bump PR.
 
-## 6. Trademark note
+## 6. Brand and compatibility note
 
-"Fathom" is an **internal codename only** (ADR-002): conflicts exist in unrelated product categories (AI notetakers, accounting BI). Public release under this name requires a fresh naming check and likely a rename — that decision belongs to Phase 7, not here.
+The public-facing brand is **Rellia**. Existing Go module, executable, environment-variable, and Prometheus metric identifiers retain their established technical names to avoid breaking deployment and monitoring contracts. They are implementation identifiers, not user-facing brand copy.

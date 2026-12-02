@@ -29,13 +29,16 @@ interface Persisted {
   timeFormat: TimeFormat;
 }
 
-const STORAGE_KEY = "fathom.cockpit.settings.v1";
+const STORAGE_KEY = "rellia.cockpit.settings.v1";
+const LEGACY_STORAGE_KEY = "fathom.cockpit.settings.v1";
 
 const DEFAULTS: Persisted = { keySpec: "", timeFormat: "utc" };
 
 function load(): Persisted {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw =
+      localStorage.getItem(STORAGE_KEY) ??
+      localStorage.getItem(LEGACY_STORAGE_KEY);
     if (!raw) return DEFAULTS;
     const p = JSON.parse(raw) as Partial<Persisted>;
     return {
