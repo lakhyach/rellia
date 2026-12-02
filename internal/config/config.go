@@ -86,19 +86,23 @@ func (m Mode) ServesHTTP() bool { return m == ModeControl || m == ModeAll }
 
 // Config is the validated application configuration.
 type Config struct {
-	Environment       Environment
-	Mode              Mode
-	LogLevel          string
-	HTTPListenAddr    string
-	ShutdownTimeout   time.Duration
-	DatabaseURL       Secret
-	APIKeys           Secret // "label:role:key,..." — secret material, never logged
-	KafkaBrokers      []string
-	RelayID           string
-	WorkerID          string
-	ReadyMaxOutboxAge time.Duration
-	DevEcho           bool // registers the deterministic echo sample participant
-	PublicAPI         bool // explicitly permits a non-loopback API bind in production
+	Environment        Environment
+	Mode               Mode
+	LogLevel           string
+	HTTPListenAddr     string
+	ShutdownTimeout    time.Duration
+	DatabaseURL        Secret
+	APIKeys            Secret // "label:role:key,..." — secret material, never logged
+	KafkaBrokers       []string
+	KafkaTLS           bool
+	KafkaSASLMechanism string
+	KafkaSASLUsername  Secret
+	KafkaSASLPassword  Secret
+	RelayID            string
+	WorkerID           string
+	ReadyMaxOutboxAge  time.Duration
+	DevEcho            bool // registers the deterministic echo sample participant
+	PublicAPI          bool // explicitly permits a non-loopback API bind in production
 }
 
 // Problems is a set of human-readable configuration errors. It never contains
@@ -119,14 +123,18 @@ const (
 	keyShutdown    = "FATHOM_SHUTDOWN_TIMEOUT"
 	keyDatabaseURL = "FATHOM_DATABASE_URL"
 
-	keyMode           = "FATHOM_MODE"
-	keyAPIKeys        = "FATHOM_API_KEYS"
-	keyKafkaBrokers   = "FATHOM_KAFKA_BROKERS"
-	keyRelayID        = "FATHOM_RELAY_ID"
-	keyWorkerID       = "FATHOM_WORKER_ID"
-	keyReadyMaxOutbox = "FATHOM_READY_MAX_OUTBOX_AGE"
-	keyDevEcho        = "FATHOM_DEV_ECHO"
-	keyPublicAPI      = "FATHOM_PUBLIC_API"
+	keyMode               = "FATHOM_MODE"
+	keyAPIKeys            = "FATHOM_API_KEYS"
+	keyKafkaBrokers       = "FATHOM_KAFKA_BROKERS"
+	keyKafkaTLS           = "FATHOM_KAFKA_TLS"
+	keyKafkaSASLMechanism = "FATHOM_KAFKA_SASL_MECHANISM"
+	keyKafkaSASLUsername  = "FATHOM_KAFKA_SASL_USERNAME"
+	keyKafkaSASLSecret    = "FATHOM_KAFKA_SASL_PASSWORD"
+	keyRelayID            = "FATHOM_RELAY_ID"
+	keyWorkerID           = "FATHOM_WORKER_ID"
+	keyReadyMaxOutbox     = "FATHOM_READY_MAX_OUTBOX_AGE"
+	keyDevEcho            = "FATHOM_DEV_ECHO"
+	keyPublicAPI          = "FATHOM_PUBLIC_API"
 )
 
 var validLogLevels = map[string]bool{
@@ -222,6 +230,42 @@ func Load(getenv func(string) (string, bool)) (Config, error) {
 			if b = strings.TrimSpace(b); b != "" {
 				cfg.KafkaBrokers = append(cfg.KafkaBrokers, b)
 			}
+		}
+	}
+
+	if v, ok := lookup(getenv, keyKafkaTLS); ok && v != "" {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			problems = append(problems, fmt.Sprintf("%s must be a boolean", keyKafkaTLS))
+		} else {
+			cfg.KafkaTLS = b
+		}
+	}
+
+	mechanism, hasMechanism := lookup(getenv, keyKafkaSASLMechanism)
+	username, hasUsername := lookup(getenv, keyKafkaSASLUsername)
+	password, hasPassword := lookup(getenv, keyKafkaSASLSecret)
+	if hasMechanism {
+		cfg.KafkaSASLMechanism = strings.ToUpper(strings.TrimSpace(mechanism))
+	}
+	if hasUsername && username != "" {
+		cfg.KafkaSASLUsername = NewSecret(strings.TrimSpace(username))
+	}
+	if hasPassword && password != "" {
+		cfg.KafkaSASLPassword = NewSecret(password)
+	}
+	authConfigured := hasMechanism || (hasUsername && username != "") || (hasPassword && password != "")
+	if authConfigured {
+		if !hasUsername || strings.TrimSpace(username) == "" || !hasPassword || password == "" {
+			problems = append(problems, "FATHOM_KAFKA_SASL_USERNAME and FATHOM_KAFKA_SASL_PASSWORD must be provided together with FATHOM_KAFKA_SASL_MECHANISM")
+		}
+		if !hasMechanism || cfg.KafkaSASLMechanism == "" {
+			problems = append(problems, "FATHOM_KAFKA_SASL_MECHANISM is required with Kafka SASL credentials")
+		} else if cfg.KafkaSASLMechanism != "PLAIN" && cfg.KafkaSASLMechanism != "SCRAM-SHA-256" && cfg.KafkaSASLMechanism != "SCRAM-SHA-512" {
+			problems = append(problems, "FATHOM_KAFKA_SASL_MECHANISM must be PLAIN, SCRAM-SHA-256, or SCRAM-SHA-512")
+		}
+		if !cfg.KafkaTLS {
+			problems = append(problems, "FATHOM_KAFKA_TLS=true is required when Kafka SASL credentials are configured")
 		}
 	}
 

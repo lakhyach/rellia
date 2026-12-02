@@ -1,10 +1,11 @@
-# Fathom's durable API and Kafka relay. PostgreSQL is the dedicated Supabase
-# Fathom project; database credentials are supplied through Render's secret UI.
+# Free Fathom demo API on Render. PostgreSQL is the dedicated Fathom Supabase
+# project. Kafka is managed externally on a free Aiven tier because Render
+# Free does not support private services or persistent disks.
 services:
   - type: web
     name: fathom-api
     runtime: docker
-    plan: 0.5c-512mb
+    plan: free
     region: singapore
     dockerfilePath: ./Dockerfile
     dockerContext: .
@@ -32,49 +33,12 @@ services:
       - key: FATHOM_DEV_ECHO
         value: "true"
       - key: FATHOM_KAFKA_BROKERS
-        fromService:
-          type: pserv
-          name: fathom-kafka
-          property: hostport
-
-  - type: pserv
-    name: fathom-kafka
-    runtime: docker
-    plan: 1c-2g
-    region: singapore
-    dockerfilePath: ./deploy/kafka/Dockerfile
-    dockerContext: .
-    disk:
-      name: kafka-data
-      mountPath: /var/lib/kafka/data
-      sizeGB: 1
-    envVars:
-      - key: KAFKA_NODE_ID
-        value: "1"
-      - key: KAFKA_PROCESS_ROLES
-        value: broker,controller
-      - key: FATHOM_KAFKA_HOST
-        fromService:
-          type: pserv
-          name: fathom-kafka
-          property: host
-      - key: KAFKA_LISTENERS
-        value: INTERNAL://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
-      - key: KAFKA_LISTENER_SECURITY_PROTOCOL_MAP
-        value: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
-      - key: KAFKA_INTER_BROKER_LISTENER_NAME
-        value: INTERNAL
-      - key: KAFKA_CONTROLLER_LISTENER_NAMES
-        value: CONTROLLER
-      - key: KAFKA_LOG_DIRS
-        value: /var/lib/kafka/data
-      - key: KAFKA_HEAP_OPTS
-        value: -Xms512m -Xmx1024m
-      - key: KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR
-        value: "1"
-      - key: KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR
-        value: "1"
-      - key: KAFKA_TRANSACTION_STATE_LOG_MIN_ISR
-        value: "1"
-      - key: KAFKA_AUTO_CREATE_TOPICS_ENABLE
+        sync: false
+      - key: FATHOM_KAFKA_TLS
         value: "true"
+      - key: FATHOM_KAFKA_SASL_MECHANISM
+        value: SCRAM-SHA-512
+      - key: FATHOM_KAFKA_SASL_USERNAME
+        sync: false
+      - key: FATHOM_KAFKA_SASL_PASSWORD
+        sync: false

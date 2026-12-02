@@ -73,7 +73,11 @@ Keep `.env` local. It is covered by `.gitignore`; never put real database passwo
 
 ## Deploy
 
-The root `render.yaml` provisions the Go API and a single-node Kafka broker in Singapore. The API uses the dedicated Fathom Supabase PostgreSQL URL; migrations are applied by the application during startup. Render receives the database URL and API keys as secret values during the first Blueprint sync. Kafka uses a persistent 1 GB disk. Keep the API bound to the explicit production opt-in `FATHOM_PUBLIC_API=true` only with strong, unique bearer keys; the default remains loopback-only.
+The root `render.yaml` provisions one free Go API service in Singapore. It uses the dedicated Fathom Supabase PostgreSQL URL; migrations are applied by the application during startup. Render receives the database URL, API keys, and external Kafka connection values as secret values during the first Blueprint sync. For the no-cost demo stack, use a managed Kafka free tier such as Aiven Free with TLS and SCRAM-SHA-512. Set `FATHOM_KAFKA_BROKERS` to its broker host and port, and provide the SASL username and password. Render Free cannot host the private Kafka service or persistent disk, so the broker is external.
+
+The Render Free API is for demos and evaluation: it sleeps after 15 minutes without inbound traffic, can take about a minute to wake, may restart, and has no production SLA. Aiven Free Kafka also has limited throughput and may power down after inactivity. PostgreSQL remains the durable source of workflow state; the outbox retries publishing when Kafka returns. For always-on production use, move the API and broker to paid plans.
+
+Keep the API bound to the explicit production opt-in `FATHOM_PUBLIC_API=true` only with strong, unique bearer keys; the default remains loopback-only. Vercel server-side proxying keeps the API origin private from browser code, but API operations still require a bearer key entered in Settings.
 
 Deploy the frontend from `web/` on Vercel with `npm run build` and `dist` as the output directory. Set `FATHOM_API_ORIGIN` in Vercel to the HTTPS origin of the Render API service. The Vercel function under `web/api/` proxies only the Fathom health, metrics, and versioned API routes. Do not put a Render API key or the database URL in Vercel.
 

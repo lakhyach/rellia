@@ -163,6 +163,50 @@ func TestPhase5KeyParsing(t *testing.T) {
 	}
 }
 
+func TestKafkaSASLRequiresTLSAndCompleteCredentials(t *testing.T) {
+	base := map[string]string{
+		"FATHOM_DATABASE_URL":         fakeDSN,
+		"FATHOM_MODE":                 "relay",
+		"FATHOM_KAFKA_BROKERS":        "kafka.example:19092",
+		"FATHOM_KAFKA_TLS":            "true",
+		"FATHOM_KAFKA_SASL_MECHANISM": "scram-sha-512",
+		"FATHOM_KAFKA_SASL_USERNAME":  "fathom-user",
+		"FATHOM_KAFKA_SASL_PASSWORD":  "test-password-never-log",
+	}
+	cfg, err := Load(envMap(base))
+	if err != nil {
+		t.Fatalf("valid secured Kafka config rejected: %v", err)
+	}
+	if !cfg.KafkaTLS || cfg.KafkaSASLMechanism != "SCRAM-SHA-512" ||
+		cfg.KafkaSASLUsername.Reveal() != "fathom-user" || cfg.KafkaSASLPassword.Reveal() != "test-password-never-log" {
+		t.Fatalf("secured Kafka config was not carried through: %+v", cfg)
+	}
+	if got := fmt.Sprintf("%+v", cfg); strings.Contains(got, "test-password-never-log") || strings.Contains(got, "fathom-user") {
+		t.Fatalf("Kafka credentials leaked through config formatting: %s", got)
+	}
+
+	for name, mutate := range map[string]func(map[string]string){
+		"TLS required":             func(env map[string]string) { env["FATHOM_KAFKA_TLS"] = "false" },
+		"password required":        func(env map[string]string) { delete(env, "FATHOM_KAFKA_SASL_PASSWORD") },
+		"known mechanism required": func(env map[string]string) { env["FATHOM_KAFKA_SASL_MECHANISM"] = "GSSAPI" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			env := make(map[string]string, len(base))
+			for key, value := range base {
+				env[key] = value
+			}
+			mutate(env)
+			_, err := Load(envMap(env))
+			if err == nil {
+				t.Fatal("expected secured Kafka config error")
+			}
+			if strings.Contains(err.Error(), "test-password-never-log") {
+				t.Fatalf("error leaked Kafka password: %v", err)
+			}
+		})
+	}
+}
+
 // API key material is secret: error strings and formatted configs must never
 // reveal it.
 func TestAPIKeysNeverLeakIntoErrorsOrFormatting(t *testing.T) {

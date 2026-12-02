@@ -27,6 +27,7 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -48,6 +49,9 @@ import (
 	"github.com/lakhyach/fathom/internal/scheduler"
 	postgres "github.com/lakhyach/fathom/internal/store/postgres"
 	"github.com/lakhyach/fathom/internal/worker"
+	"github.com/twmb/franz-go/pkg/kgo"
+	"github.com/twmb/franz-go/pkg/sasl/plain"
+	"github.com/twmb/franz-go/pkg/sasl/scram"
 )
 
 func main() {
@@ -126,7 +130,7 @@ func wire(a *app.App, cfg config.Config, mode config.Mode, logger *slog.Logger, 
 			}
 			logger.Warn("relay not started: no FATHOM_KAFKA_BROKERS (outbox rows will accumulate until a relay with brokers runs)")
 		} else {
-			pub, err := kafka.New(kafka.Config{Brokers: cfg.KafkaBrokers})
+			pub, err := kafka.New(kafka.Config{Brokers: cfg.KafkaBrokers, AdditionalOpts: kafkaDialOptions(cfg)})
 			if err != nil {
 				return fmt.Errorf("kafka publisher: %w", err)
 			}
@@ -198,6 +202,25 @@ func wire(a *app.App, cfg config.Config, mode config.Mode, logger *slog.Logger, 
 	}
 
 	return nil
+}
+
+// kafkaDialOptions builds the optional public-broker security settings. TLS
+// verification remains enabled; credentials are never sent over plaintext.
+func kafkaDialOptions(cfg config.Config) []kgo.Opt {
+	var opts []kgo.Opt
+	if cfg.KafkaTLS {
+		opts = append(opts, kgo.DialTLSConfig(&tls.Config{MinVersion: tls.VersionTLS12}))
+	}
+	user, pass := cfg.KafkaSASLUsername.Reveal(), cfg.KafkaSASLPassword.Reveal()
+	switch cfg.KafkaSASLMechanism {
+	case "PLAIN":
+		opts = append(opts, kgo.SASL(plain.Auth{User: user, Pass: pass}.AsMechanism()))
+	case "SCRAM-SHA-256":
+		opts = append(opts, kgo.SASL(scram.Auth{User: user, Pass: pass}.AsSha256Mechanism()))
+	case "SCRAM-SHA-512":
+		opts = append(opts, kgo.SASL(scram.Auth{User: user, Pass: pass}.AsSha512Mechanism()))
+	}
+	return opts
 }
 
 // buildRegistry assembles the participant set this binary knows. Phase 5 ships

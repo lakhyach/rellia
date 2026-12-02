@@ -7,3 +7,4 @@ dist
 # local connection settings for the dev proxy target — never commit env files
 .env
 .env.local
+.vercel
