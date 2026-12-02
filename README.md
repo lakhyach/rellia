@@ -6,7 +6,7 @@
 [![CDC integration](https://github.com/lakhyach/fathom/actions/workflows/cdc-integration.yml/badge.svg)](https://github.com/lakhyach/fathom/actions/workflows/cdc-integration.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-> Fathom is a portfolio and engineering demo, currently intended for local development. The browser app and Go control plane run end to end locally. Public hosting needs a production network and authentication review plus separately hosted API, workers, database, and event relay. A static Vercel deployment by itself would not run the workflow engine.
+> Fathom is a portfolio and engineering demo. The Go control plane runs on Render, PostgreSQL is hosted by the dedicated Fathom Supabase project, Kafka handles the transactional outbox, and Vercel serves the operator cockpit and same-origin API proxy.
 
 ## What it does
 
@@ -32,7 +32,7 @@ flowchart LR
   Relay --> Kafka[(Kafka, optional)]
 ```
 
-For local development, Vite proxies `/v1`, `/healthz`, `/readyz`, and `/metrics` to the loopback Go API. PostgreSQL stores workflows, step state, attempts, leases, outbox records, definitions, operator actions, and audit events. Kafka is optional for local execution, but without a broker the outbox accumulates and readiness reports `relay_lag` when it exceeds the configured age. The standalone CDC smoke stack is only a compatibility check; it is not the product deployment.
+For local development, Vite proxies `/api/*` to the loopback Go API. PostgreSQL stores workflows, step state, attempts, leases, outbox records, definitions, operator actions, and audit events. Kafka is optional locally, but without a broker the outbox accumulates and readiness reports `relay_lag` when it exceeds the configured age. The standalone CDC smoke stack remains a compatibility check, separate from the product deployment.
 
 ## Run locally
 
@@ -70,6 +70,14 @@ npm run dev
 Open [http://127.0.0.1:5173](http://127.0.0.1:5173). In **Settings**, enter the matching key from `FATHOM_API_KEYS`. With `FATHOM_DEV_ECHO=1`, register an `echo` step definition and place a workflow to see it complete through the worker and PostgreSQL ledger.
 
 Keep `.env` local. It is covered by `.gitignore`; never put real database passwords or API keys in source, issue reports, screenshots, or browser URLs.
+
+## Deploy
+
+The root `render.yaml` provisions the Go API and a single-node Kafka broker in Singapore. The API uses the dedicated Fathom Supabase PostgreSQL URL; migrations are applied by the application during startup. Render receives the database URL and API keys as secret values during the first Blueprint sync. Kafka uses a persistent 1 GB disk. Keep the API bound to the explicit production opt-in `FATHOM_PUBLIC_API=true` only with strong, unique bearer keys; the default remains loopback-only.
+
+Deploy the frontend from `web/` on Vercel with `npm run build` and `dist` as the output directory. Set `FATHOM_API_ORIGIN` in Vercel to the HTTPS origin of the Render API service. The Vercel function under `web/api/` proxies only the Fathom health, metrics, and versioned API routes. Do not put a Render API key or the database URL in Vercel.
+
+The site can be public, but API operations require a bearer key entered by the operator in Settings. Do not publish a shared admin key: the current app does not provide per-visitor accounts or tenant isolation, so giving every visitor a key would grant access to the same shared workflow database. Public self-service testing needs an identity and data-isolation layer before it is safe to enable.
 
 ## Verify changes
 

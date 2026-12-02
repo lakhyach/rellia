@@ -3,10 +3,8 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { fileURLToPath } from "node:url";
 
-// The cockpit talks to the control plane exclusively through this dev proxy:
-// the API serves loopback-only with bearer-key auth (api.LoopbackOnly, Phase 5)
-// and sends no CORS headers, so a direct cross-origin fetch from the browser
-// would fail by design. Proxying keeps the backend contract untouched.
+// The cockpit talks to the control plane through /api in every environment.
+// This dev proxy strips that prefix and sends requests to the local loopback API.
 const BACKEND = process.env.FATHOM_API_TARGET || "http://127.0.0.1:8080";
 
 export default defineConfig({
@@ -22,18 +20,12 @@ export default defineConfig({
   },
   server: {
     proxy: {
-      "/v1": { target: BACKEND, changeOrigin: false },
-      "/healthz": { target: BACKEND, changeOrigin: false },
-      "/readyz": { target: BACKEND, changeOrigin: false },
-      "/metrics": {
+      "/api": {
         target: BACKEND,
         changeOrigin: false,
-        // The SPA route "/metrics" (Metrics & Health screen) collides with the
-        // backend's Prometheus scrape path. A top-level browser navigation or
-        // refresh sends Accept: text/html — serve the app shell so the screen
-        // renders; the cockpit's own data fetch sends Accept: */* and is proxied
-        // to the backend exactly as before. Without this, deep-linking or
-        // refreshing /metrics returned raw exposition text instead of the app.
+        rewrite: (path) => path.replace(/^\/api/, ""),
+        // A top-level navigation to an API URL should resolve the SPA shell;
+        // fetch requests from the app still proxy to the backend.
         bypass(req) {
           if (req.headers.accept?.includes("text/html")) return "/index.html";
           return null;

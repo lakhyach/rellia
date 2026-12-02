@@ -71,6 +71,26 @@ func TestLoadValidOverrides(t *testing.T) {
 	}
 }
 
+func TestPublicAPIBindRequiresProduction(t *testing.T) {
+	_, err := Load(envMap(map[string]string{
+		"FATHOM_DATABASE_URL": fakeDSN,
+		"FATHOM_API_KEYS":     fakeKeys,
+		"FATHOM_PUBLIC_API":   "true",
+	}))
+	if err == nil || !strings.Contains(err.Error(), "FATHOM_PUBLIC_API=true requires FATHOM_ENV=prod") {
+		t.Fatalf("public API outside prod should fail closed, got %v", err)
+	}
+	cfg, err := Load(envMap(map[string]string{
+		"FATHOM_ENV":          "prod",
+		"FATHOM_DATABASE_URL": fakeDSN,
+		"FATHOM_API_KEYS":     fakeKeys,
+		"FATHOM_PUBLIC_API":   "true",
+	}))
+	if err != nil || !cfg.PublicAPI {
+		t.Fatalf("production public API should load with auth key configured: cfg=%+v err=%v", cfg, err)
+	}
+}
+
 // Phase-5: the HTTP-serving modes must not boot without the bearer boundary.
 func TestAPIKeysRequiredExactlyForHTTPServingModes(t *testing.T) {
 	for _, m := range []string{"control", "all"} {

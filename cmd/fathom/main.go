@@ -181,8 +181,10 @@ func wire(a *app.App, cfg config.Config, mode config.Mode, logger *slog.Logger, 
 		if err != nil {
 			return fmt.Errorf("api: %w", err)
 		}
-		if err := api.LoopbackOnly(cfg.HTTPListenAddr); err != nil {
-			return err
+		if !cfg.PublicAPI {
+			if err := api.LoopbackOnly(cfg.HTTPListenAddr); err != nil {
+				return err
+			}
 		}
 		httpSrv := &http.Server{
 			Addr:              cfg.HTTPListenAddr,

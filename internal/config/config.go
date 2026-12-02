@@ -98,6 +98,7 @@ type Config struct {
 	WorkerID          string
 	ReadyMaxOutboxAge time.Duration
 	DevEcho           bool // registers the deterministic echo sample participant
+	PublicAPI         bool // explicitly permits a non-loopback API bind in production
 }
 
 // Problems is a set of human-readable configuration errors. It never contains
@@ -125,6 +126,7 @@ const (
 	keyWorkerID       = "FATHOM_WORKER_ID"
 	keyReadyMaxOutbox = "FATHOM_READY_MAX_OUTBOX_AGE"
 	keyDevEcho        = "FATHOM_DEV_ECHO"
+	keyPublicAPI      = "FATHOM_PUBLIC_API"
 )
 
 var validLogLevels = map[string]bool{
@@ -245,6 +247,18 @@ func Load(getenv func(string) (string, bool)) (Config, error) {
 			problems = append(problems, fmt.Sprintf("%s must be a boolean", keyDevEcho))
 		} else {
 			cfg.DevEcho = b
+		}
+	}
+
+	if v, ok := lookup(getenv, keyPublicAPI); ok && v != "" {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			problems = append(problems, fmt.Sprintf("%s must be a boolean", keyPublicAPI))
+		} else {
+			cfg.PublicAPI = b
+			if b && cfg.Environment != EnvProd {
+				problems = append(problems, fmt.Sprintf("%s=true requires %s=prod", keyPublicAPI, keyEnv))
+			}
 		}
 	}
 

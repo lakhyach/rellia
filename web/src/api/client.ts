@@ -1,5 +1,5 @@
 /* Centralised fetch wrapper. One place owns: base routing (same-origin —
-   the Vite dev proxy forwards /v1, /healthz, /readyz, /metrics to the
+   the Vite dev proxy and Vercel API function forward /api/* to the control plane,
    loopback control plane), bearer auth, request cancellation, problem+json
    error normalisation, and rate-limit surfacing. No secrets live here:
    the key is read from settings at call time. */
@@ -41,7 +41,9 @@ export class FathomClient {
   }
 
   private url(path: string, query?: RequestOptions["query"]): string {
-    const u = new URL(path, window.location.origin);
+    // All backend requests go through /api. Vite strips this prefix locally;
+    // Vercel's server function proxies it to the private API origin in prod.
+    const u = new URL(`/api${path}`, window.location.origin);
     if (query) {
       for (const [k, v] of Object.entries(query)) {
         if (v !== undefined && v !== null && v !== "")

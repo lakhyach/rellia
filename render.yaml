@@ -1,0 +1,80 @@
+# Fathom's durable API and Kafka relay. PostgreSQL is the dedicated Supabase
+# Fathom project; database credentials are supplied through Render's secret UI.
+services:
+  - type: web
+    name: fathom-api
+    runtime: docker
+    plan: 0.5c-512mb
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    maxShutdownDelaySeconds: 60
+    envVars:
+      - key: FATHOM_ENV
+        value: prod
+      - key: FATHOM_MODE
+        value: all
+      - key: FATHOM_LOG_LEVEL
+        value: info
+      - key: FATHOM_HTTP_ADDR
+        value: 0.0.0.0:10000
+      - key: FATHOM_PUBLIC_API
+        value: "true"
+      - key: FATHOM_SHUTDOWN_TIMEOUT
+        value: 45s
+      - key: FATHOM_DATABASE_URL
+        sync: false
+      - key: FATHOM_API_KEYS
+        sync: false
+      - key: FATHOM_READY_MAX_OUTBOX_AGE
+        value: 5m
+      - key: FATHOM_DEV_ECHO
+        value: "true"
+      - key: FATHOM_KAFKA_BROKERS
+        fromService:
+          type: pserv
+          name: fathom-kafka
+          property: hostport
+
+  - type: pserv
+    name: fathom-kafka
+    runtime: docker
+    plan: 1c-2g
+    region: singapore
+    dockerfilePath: ./deploy/kafka/Dockerfile
+    dockerContext: .
+    disk:
+      name: kafka-data
+      mountPath: /var/lib/kafka/data
+      sizeGB: 1
+    envVars:
+      - key: KAFKA_NODE_ID
+        value: "1"
+      - key: KAFKA_PROCESS_ROLES
+        value: broker,controller
+      - key: FATHOM_KAFKA_HOST
+        fromService:
+          type: pserv
+          name: fathom-kafka
+          property: host
+      - key: KAFKA_LISTENERS
+        value: INTERNAL://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
+      - key: KAFKA_LISTENER_SECURITY_PROTOCOL_MAP
+        value: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      - key: KAFKA_INTER_BROKER_LISTENER_NAME
+        value: INTERNAL
+      - key: KAFKA_CONTROLLER_LISTENER_NAMES
+        value: CONTROLLER
+      - key: KAFKA_LOG_DIRS
+        value: /var/lib/kafka/data
+      - key: KAFKA_HEAP_OPTS
+        value: -Xms512m -Xmx1024m
+      - key: KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR
+        value: "1"
+      - key: KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR
+        value: "1"
+      - key: KAFKA_TRANSACTION_STATE_LOG_MIN_ISR
+        value: "1"
+      - key: KAFKA_AUTO_CREATE_TOPICS_ENABLE
+        value: "true"
