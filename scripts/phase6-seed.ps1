@@ -2,7 +2,7 @@
 # workflow instances so the cockpit renders genuine data.
 # Credential-free by design: key material is read from FATHOM_API_KEYS
 # (label:role:key,...) at run time and never written into this file.
-# Prereq: the control plane is running (see docs/PHASE_6_VALIDATION_REPORT.md §1).
+# Prereq: the control plane is running (see docs/history/PHASE_6_VALIDATION_REPORT.md §1).
 $ErrorActionPreference = 'Stop'
 $base = 'http://127.0.0.1:8080'
 

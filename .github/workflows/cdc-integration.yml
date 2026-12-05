@@ -2,7 +2,7 @@
 # the franz-go client and the Outbox EventRouter connector on a real broker.
 #
 # The equivalent steps were also executed locally; see
-# docs/PHASE_3_VALIDATION_REPORT.md.
+# docs/history/PHASE_3_VALIDATION_REPORT.md.
 name: CDC Integration Smoke
 
 on:

@@ -3,7 +3,7 @@
 # apache/kafka + Debezium Connect images start, a Postgres+Outbox-EventRouter
 # connector reaches RUNNING, and an outbox row is routed to a Kafka topic.
 #
-# Runs the same steps documented in docs/PHASE_3_VALIDATION_REPORT.md. Used by
+# Runs the same steps documented in docs/history/PHASE_3_VALIDATION_REPORT.md. Used by
 # `task cdc:smoke` (Windows Git-bash) and the Linux CI integration job. Requires:
 # docker (with compose v2), go, curl. NOT the product deployment.
 set -euo pipefail

@@ -1,8 +1,8 @@
 # Rellia documentation
 
 Use this index to find the current product contracts and implementation evidence.
-The root [README](../README.md) is the public overview and includes live product
-screenshots.
+The root [README](../README.md) is the public overview and includes an original
+interface illustration. It is not a live screenshot or a capture of account data.
 
 ## Current guides
 
@@ -20,7 +20,7 @@ screenshots.
 ## Historical design and validation records
 
 The dated phase specifications, visual reviews, and validation reports are kept
-as project history. They describe earlier snapshots and may contain retired
+in [`history/`](history/) as project history. They describe earlier snapshots and may contain retired
 names, assumptions, or gaps that later work resolved. Use the current guides
 above and the root README as the source of truth for the live product.
 

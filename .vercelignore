@@ -11,7 +11,6 @@
 /docs/
 /scripts/
 /tools/
-/fathom.exe
 /*.env
 /.env
 /.env.*

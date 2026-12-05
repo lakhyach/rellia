@@ -1,65 +1,60 @@
 # Rellia
 
-**Durable workflows, recoverable execution, and an account-scoped operations cockpit.** Rellia is a workflow orchestration platform built around an explicit state machine and a PostgreSQL ledger. Signed-in users can register definitions, create instances, inspect execution history, and apply recovery actions inside private workspaces.
+**Durable workflow orchestration with an account-scoped operations cockpit.** Rellia records workflow state in PostgreSQL, runs versioned definitions, and gives signed-in operators a traceable view of execution, retries, and recovery.
 
 [![CI](https://github.com/lakhyach/rellia/actions/workflows/ci.yml/badge.svg)](https://github.com/lakhyach/rellia/actions/workflows/ci.yml)
 [![CDC integration](https://github.com/lakhyach/rellia/actions/workflows/cdc-integration.yml/badge.svg)](https://github.com/lakhyach/rellia/actions/workflows/cdc-integration.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-**Live platform:** [rellia-workflow.vercel.app](https://rellia-workflow.vercel.app) · **Repository:** [github.com/lakhyach/rellia](https://github.com/lakhyach/rellia)
+**Live application:** [rellia-workflow.vercel.app](https://rellia-workflow.vercel.app/) · **Source:** [github.com/lakhyach/rellia](https://github.com/lakhyach/rellia)
 
-**Start here:** [Open the platform](https://rellia-workflow.vercel.app) · [Architecture](docs/ARCHITECTURE_DECISIONS.md) · [Local setup](docs/DEVELOPMENT.md) · [Security](SECURITY.md) · [Reliability evidence](docs/RELIABILITY_EVIDENCE.md)
+New users can create an account and sign in. The live site opens the original operations platform; it does not present the retired public sandbox. Workflows and definitions are scoped to the signed-in account. The included `starter-echo` definition is a deterministic sample and has no booking, payment, or other external business side effects.
 
-> Supabase Auth provides account sign-in. The API derives each private workspace from the verified user token and scopes workflows, definitions, idempotency, and operator actions to that account. The seeded `starter-echo` workflow is a deterministic sample integration; it does not make real bookings or payments.
+## Interface preview
 
-## Product tour
+![Illustrative view of Rellia's authenticated workflow operations cockpit](docs/assets/rellia-social-preview.png)
 
-The signed-in **Operations** cockpit is the application: workflow overview and detail, attempts, event history, dead-letter queue, health, metrics, and account-owned definitions. A new account can start from `starter-echo` or register its own versioned definitions. The included echo participant returns its input unchanged so users can exercise durable creation, execution, history, retries, and recovery without a real external business integration.
+*This project-owned illustration represents the live product layout; it is not a screenshot or a live-data capture.*
 
-## Product visual
+## What the platform does
 
-![Rellia workflow control plane identity and product overview](docs/assets/rellia-social-preview.png)
+- Register immutable, versioned workflow definitions and create account-owned workflow instances.
+- Apply idempotency keys, optimistic version checks, deadlines, and explicit state transitions.
+- Run work through a worker with leases and fencing; recover work with scheduled retries and compensation.
+- Persist an append-only event ledger and transactional outbox in PostgreSQL.
+- Publish outbox records through a bounded Kafka relay; the hosted service uses a TLS/SASL broker.
+- Inspect workflow details, attempts, audit events, dead letters, readiness, and Prometheus-backed metrics in the cockpit.
+- Authenticate with Supabase Auth and derive tenant scope from the verified identity on the server.
 
-## Capabilities
-
-| Area | Implementation |
-| --- | --- |
-| Workflow state | Pure deterministic Go state machine, optimistic version checks, explicit terminal states |
-| Durable history | PostgreSQL transactions, append-only audit/ledger records, versioned migrations |
-| Recovery | Retry scheduling, worker leases and fencing, deadlines, compensation, manual recovery and dead-letter operations |
-| Duplicate protection | Idempotency keys and request fingerprints on workflow placement |
-| Event delivery | Transactional outbox, bounded relay, optional Kafka transport |
-| Access control | Supabase Auth ES256 JWT validation, UUID-derived workspace scope, operator API-key compatibility, rate limits, same-origin Vercel proxy |
-| Account isolation | Tenant-owned workflows and definitions; tenant-scoped idempotency and dead-letter/operator actions |
-| External integration | Read-only Open-Meteo adapter with bounded timeout/body, fixed destinations, retry policy and safe fallback |
-| Visibility | React cockpit, operational readiness, Prometheus metrics, request IDs and durable event timelines |
+The hosted environment currently registers `starter-echo`, which returns its input unchanged. The repository also contains a bounded, read-only Open-Meteo participant and isolated sandbox code for local development; neither is a real business integration in the hosted workflow catalog. The old `/demo` front-end path redirects to the operations app, and public sandbox endpoints are disabled in the hosted API.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  User[Signed-in account] -->|Supabase access token| Proxy[Vercel same-origin API proxy]
-  Operator[Trusted internal operator] -->|API key| API[Go control API]
-  Proxy --> API
-  API --> PG[(PostgreSQL)]
-  API -->|fixed-city read-only request| Weather[Open-Meteo]
+  User[Signed-in user] -->|Supabase JWT| Web[Vercel cockpit]
+  Web -->|same-origin API proxy| API[Go control plane]
+  API --> PG[(PostgreSQL ledger)]
   Scheduler[Recovery scheduler] --> PG
   Worker[Workflow worker] --> PG
   PG --> Outbox[Transactional outbox]
-  Outbox --> Relay[Event relay]
-  Relay --> Kafka[(Optional Kafka)]
+  Outbox --> Relay[Bounded relay]
+  Relay --> Kafka[(Kafka topic)]
 ```
 
-The backend derives account scope from the verified JWT subject; it never trusts a client-supplied workspace ID. Migration `0005_account_workspaces` adds tenant ownership to workflows, definitions, and idempotency reservations while preserving legacy operator records in a system workspace. Child history and actions are accessible through tenant-checked workflow IDs. Production does not mount the previous public sandbox API.
-
-The deployment is designed for portfolio evaluation, not a production SLA. Render's free web service can sleep and restart; the external Kafka free tier can suspend. The workflow engine and recovery code are real. The included `echo` participant is a deterministic sample; domain-specific integrations must be registered by a deployment connected to its business services.
+The backend verifies the Supabase token and uses its subject to scope workflow, definition, idempotency, and operator queries. It does not accept a browser-supplied tenant ID. PostgreSQL migrations are embedded and run at service startup. The Render process runs the API, worker, scheduler, and relay together; Vercel serves the React app and forwards `/api/*` to the API.
 
 ## Stack
 
-- **Backend:** Go, PostgreSQL, optional Kafka, Open-Meteo
-- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS
-- **Hosting:** Vercel frontend and same-origin proxy; Render API; Supabase PostgreSQL
-- **Quality:** GitHub Actions for formatting, static analysis, unit/race tests, build checks, frontend checks, and an optional CDC integration workflow
+| Layer | Technology |
+| --- | --- |
+| Workflow engine and API | Go 1.26.5, explicit state machine, HTTP API |
+| Durable storage | PostgreSQL, transactional ledger and outbox |
+| Event delivery | franz-go Kafka producer, TLS/SASL support, configurable provider CA |
+| Identity | Supabase Auth, verified JWT, account-scoped API access |
+| Operations UI | React 19, TypeScript, Vite, Tailwind CSS, Recharts, React Flow |
+| Hosting | Vercel frontend and API proxy, Render API, Supabase PostgreSQL, Aiven Kafka |
+| Quality gates | GitHub Actions, Go and frontend checks, optional CDC integration workflow |
 
 ## Run locally
 
@@ -68,25 +63,31 @@ The deployment is designed for portfolio evaluation, not a production SLA. Rende
 - Go version declared in `go.mod`
 - Node.js 22 or later and npm
 - PostgreSQL 17 or later
-- Docker only for the optional CDC integration smoke stack
+- A Supabase project for account sign-in; Docker Desktop is optional for CDC smoke tests
 
-Create a local database and copy the example environment file:
+Copy the environment examples and set local-only database, API-key, and Supabase values:
 
 ```powershell
 Copy-Item .env.example .env
+Copy-Item web/.env.example web/.env.local
 ```
 
-Replace the fake local database URL and API keys, then import the environment values into the current PowerShell process:
+Load backend values into the current PowerShell process. This parser strips inline comments from the examples:
 
 ```powershell
-Get-Content .env | Where-Object { $_ -match '^\s*[^#][^=]*=' } | ForEach-Object {
-  $name, $value = $_ -split '=', 2
-  [Environment]::SetEnvironmentVariable($name.Trim(), $value.Trim(), 'Process')
+Get-Content .env | ForEach-Object {
+  $line = $_.Trim()
+  if ($line -and -not $line.StartsWith('#')) {
+    $name, $value = $line -split '=', 2
+    $value = ($value -split '\s+#', 2)[0].Trim()
+    [Environment]::SetEnvironmentVariable($name.Trim(), $value, 'Process')
+  }
 }
-go run ./cmd/rellia
+$env:FATHOM_DEV_ECHO = '1'
+go run ./cmd/rellia all
 ```
 
-The backend applies embedded migrations at startup. In a second terminal:
+The backend applies migrations at startup. In a second terminal:
 
 ```powershell
 cd web
@@ -94,65 +95,58 @@ npm ci
 npm run dev
 ```
 
-Copy `web/.env.example` to `web/.env.local`, set `VITE_SUPABASE_URL` and the public publishable key as `VITE_SUPABASE_ANON_KEY`, then open [http://127.0.0.1:5173](http://127.0.0.1:5173), create an account, and sign in. Keep `.env` and `.env.local` local; never publish database credentials, Supabase secrets, or operator keys.
+Set `VITE_SUPABASE_URL` and the public publishable key in `web/.env.local`, open [http://127.0.0.1:5173](http://127.0.0.1:5173), then create an account or sign in. Local `.env` files, database URLs, and API keys are excluded from Git. The backend `FATHOM_*` names remain as compatibility identifiers for the existing deployment; they are not user-facing brand names.
 
-The `FATHOM_*` backend environment names are retained as compatibility identifiers for the existing hosted service. They are configuration keys, not the product name. Vercel proxy settings accept the Rellia-prefixed names first (`RELLIA_API_ORIGIN`, `RELLIA_API_TARGET`) and the legacy names as fallbacks.
+## Deployment configuration
 
-## Deployment notes
+The checked-in `render.yaml`, `web/vercel.json`, `.env.example`, and `web/.env.example` describe service wiring and variable names. Production secrets are configured in their providers and must never be added to the repository. The hosted API verifies Supabase access tokens, scopes account data, runs migrations, and uses configured Kafka TLS/SASL credentials and the provider CA for relay delivery.
 
-The Render service uses the dedicated PostgreSQL URL, applies schema migrations at startup, and needs `FATHOM_SUPABASE_URL` to verify user tokens. Vercel serves `web/` and proxies `/api/*` to the HTTPS API origin. Set `VITE_SUPABASE_URL` and the public publishable key in Vercel for production, preview, and development. Database URLs and operator API keys stay in backend secret settings and never enter the browser bundle.
-
-Review [the threat model](docs/THREAT_MODEL.md) and [deployment guide](docs/DEVELOPMENT.md) before changing the public API boundary. Workspace ownership is enforced by API and store queries. Direct database access with a privileged service credential remains trusted server-side and must never be exposed in the browser.
+The live deployment is a portfolio environment, not an availability or capacity commitment. Free services can sleep or restart. The built-in sample participant is for exercising the engine; production business integrations require deployment-specific participant handlers and provider credentials.
 
 ## Verification
 
-From the repository root:
-
 ```powershell
+# Go: run from the repository root
 go test ./...
 go vet ./...
 go build ./...
-```
 
-Frontend checks:
-
-```powershell
-cd web
+# Frontend: run from web/
 npm run typecheck
 npm test
 npm run lint
 npm run build
 ```
 
-The deterministic state-machine tests run without a database or external provider. Database integration suites are opt-in through `FATHOM_TEST_DATABASE_URL`; use a disposable database, never the deployed project. See [reliability evidence and reproduction steps](docs/RELIABILITY_EVIDENCE.md).
+Database integration suites use `FATHOM_TEST_DATABASE_URL` and mutate their database. Run them only against a disposable local PostgreSQL instance, never the hosted database. See [reliability evidence and reproduction steps](docs/RELIABILITY_EVIDENCE.md).
 
-## Project map
+## Repository map
 
-| Path | Responsibility |
+| Path | Contents |
 | --- | --- |
-| `cmd/rellia/` | Single backend entry point and control, worker, relay, and local-all modes |
-| `internal/engine/` | Deterministic workflow state machine |
-| `internal/store/postgres/` | Workflow persistence, outbox, migration and sandbox repositories |
-| `internal/sandbox/` | Session identity, safe public scenarios, quotas and expiry |
-| `internal/participants/openmeteo/` | Bounded read-only weather integration |
-| `internal/worker/`, `internal/scheduler/`, `internal/relay/` | Execution, recovery, and event delivery |
-| `internal/api/` | HTTP control plane, role checks, sandbox endpoints and problem responses |
+| `cmd/rellia/` | Backend entry point and control, worker, relay, and combined modes |
+| `internal/engine/` | Deterministic workflow state machine and recovery rules |
+| `internal/store/postgres/` | Persistence, migrations, event ledger, outbox, and queries |
+| `internal/worker/`, `internal/scheduler/`, `internal/relay/` | Execution, retries, leases, and Kafka delivery |
+| `internal/api/` | HTTP control plane, authentication, rate limits, optional local sandbox routes |
 | `web/` | Account sign-in, operations cockpit, and same-origin API proxy |
-| `db/migrations/` | Embedded, versioned PostgreSQL migrations |
-| `docs/` | Product, architecture, security, development, and reliability references |
-| `.github/workflows/` | Continuous integration and CDC verification |
+| `db/migrations/` | Embedded PostgreSQL schema history |
+| `deploy/`, `scripts/`, `tools/` | CDC smoke stack, operational scripts, and isolated diagnostics |
+| `docs/` | Current product/security/development guides and archived engineering reports |
+| `.github/workflows/` | CI and optional CDC integration workflow |
 
-## Further reading
+## Documentation
 
 - [Documentation index](docs/README.md)
+- [Developer setup](docs/DEVELOPMENT.md)
 - [Architecture decisions](docs/ARCHITECTURE_DECISIONS.md)
 - [Workflow state machine](docs/WORKFLOW_STATE_MACHINE.md)
 - [Data and API contracts](docs/DATA_AND_API_CONTRACTS.md)
 - [Threat model](docs/THREAT_MODEL.md)
-- [Development guide](docs/DEVELOPMENT.md)
 - [Reliability evidence](docs/RELIABILITY_EVIDENCE.md)
-- [License and attribution](docs/ATTRIBUTION_AND_LICENSES.md)
+- [Attribution and licenses](docs/ATTRIBUTION_AND_LICENSES.md)
+- [Security policy](SECURITY.md)
 
 ## License
 
-MIT. See [LICENSE](LICENSE) and [attribution notes](docs/ATTRIBUTION_AND_LICENSES.md).
+MIT. See [LICENSE](LICENSE) and [third-party attribution](docs/ATTRIBUTION_AND_LICENSES.md).

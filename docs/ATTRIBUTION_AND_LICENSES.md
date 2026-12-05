@@ -91,7 +91,7 @@ renders, and it is re-tokened into the surface instead.
 NOTICE file, so the requirement is to ship its license text with the distributed
 work. §4's `THIRD_PARTY_NOTICES/` CI mechanism currently covers the **Go** binary
 only; the web bundle's third-party notices are not yet generated. Tracked as
-remaining work in `PHASE_7_DESIGN_SYSTEM_REPLACEMENT_REPORT.md` — not claimed as
+remaining work in `history/PHASE_7_DESIGN_SYSTEM_REPLACEMENT_REPORT.md` — not claimed as
 done here.
 
 

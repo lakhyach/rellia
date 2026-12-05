@@ -1,5 +1,5 @@
 /* Typed endpoint surface — every path/query/body mirrors handlers.go
-   exactly (see docs/PHASE_6_SPEC_CHECKLIST.md §2). Screens import only
+   exactly (see docs/history/PHASE_6_SPEC_CHECKLIST.md §2). Screens import only
    from here; the client and validators stay under the hood. */
 import type { RelliaClient } from "./client";
 import {

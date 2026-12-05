@@ -1,6 +1,6 @@
 -- Phase 4 — durable workflow engine core.
 -- Realises docs/DATA_AND_API_CONTRACTS.md §A for the engine-control-plane tables.
--- Scope decisions (docs/PHASE_4_SPEC_CHECKLIST.md §3): workflow_definition is
+-- Scope decisions (docs/history/PHASE_4_SPEC_CHECKLIST.md §3): workflow_definition is
 -- represented by workflow.def_snapshot pinned at creation; relay_checkpoint and
 -- command_inbox (participant-side) are not in this phase's storage contract.
 -- dead_letter IS included (the machine emits EffectDeadLetter on W12; discarding

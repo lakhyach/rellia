@@ -6,6 +6,10 @@ This document records the visual assets and libraries shipped by the Rellia cock
 
 The visible product name is **Rellia**. Its original mark links two coordinated paths through a bright center, drawn inline in `web/src/components/brand.tsx` and in `web/public/rellia.svg` for the browser tab. Both use the same geometry and green palette. There are no remote logo or image requests.
 
+## Product preview artwork
+
+`docs/assets/rellia-platform-preview.svg` and the matching `rellia-social-preview.png` are original project-owned illustrations based on the current Rellia operations cockpit. They use synthetic placeholder metrics and do not reproduce a signed-in user's session or production data. The PNG is also copied to `web/public/rellia-social-preview.png` for the site's Open Graph and social card metadata.
+
 ## Typography
 
 | Family | Use | Package | Licence |
