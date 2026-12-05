@@ -18,7 +18,7 @@ export interface ClientConfig {
   /** current bearer key or null when the operator has not presented one.
    *  Infra probes (healthz/readyz/metrics) are unauthenticated server-side
    *  and deliberately never receive the key. */
-  getKey: () => string | null;
+  getToken: () => Promise<string | null>;
 }
 
 export interface RequestOptions {
@@ -59,8 +59,8 @@ export class RelliaClient {
       ...opts.headers,
     };
     if (!opts.anonymous) {
-      const key = this.cfg.getKey();
-      if (key) headers["Authorization"] = `Bearer ${key}`;
+      const token = await this.cfg.getToken();
+      if (token) headers["Authorization"] = `Bearer ${token}`;
     }
     let body: string | undefined;
     if (opts.body !== undefined) {

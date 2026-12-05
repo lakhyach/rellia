@@ -1,9 +1,9 @@
-# Free Fathom demo API on Render. PostgreSQL is the dedicated Fathom Supabase
+# Free Rellia workflow API on Render. PostgreSQL is the dedicated Rellia Supabase
 # project. Kafka is managed externally on a free Aiven tier because Render
 # Free does not support private services or persistent disks.
 services:
   - type: web
-    name: fathom-api
+    name: rellia-api
     runtime: docker
     plan: free
     region: singapore
@@ -27,6 +27,8 @@ services:
         sync: false
       - key: FATHOM_API_KEYS
         sync: false
+      - key: FATHOM_SUPABASE_URL
+        value: https://rgomceijidyejnimgqvs.supabase.co
       - key: FATHOM_READY_MAX_OUTBOX_AGE
         value: 5m
       - key: FATHOM_DEV_ECHO

@@ -61,10 +61,22 @@ type MetricsSnapshot struct {
 // expressed as finished_at IS NULL — equivalent to non-terminal by the
 // schema-enforced terminal_coherence invariant, so no state list is duplicated.
 func (s *Store) MetricsSnapshot(ctx context.Context) (*MetricsSnapshot, error) {
+	return s.metricsSnapshot(ctx, "")
+}
+
+// MetricsSnapshotForTenant returns workflow and ledger metrics for one account.
+// The empty tenant remains the trusted, service-wide scrape path.
+func (s *Store) MetricsSnapshotForTenant(ctx context.Context, tenantID string) (*MetricsSnapshot, error) {
+	return s.metricsSnapshot(ctx, tenantID)
+}
+
+func (s *Store) metricsSnapshot(ctx context.Context, tenantID string) (*MetricsSnapshot, error) {
 	snap := &MetricsSnapshot{Classified: map[string]int64{}}
 
 	rows, err := s.pool.Query(ctx,
-		`SELECT def_name, state, count(*) FROM workflow GROUP BY def_name, state`)
+		`SELECT def_name, state, count(*) FROM workflow
+		  WHERE (NULLIF($1, '')::uuid IS NULL OR tenant_id = NULLIF($1, '')::uuid)
+		  GROUP BY def_name, state`, tenantID)
 	if err != nil {
 		return nil, mapQueryErr(err, "metrics workflows census")
 	}
@@ -84,15 +96,18 @@ func (s *Store) MetricsSnapshot(ctx context.Context) (*MetricsSnapshot, error) {
 
 	err = s.pool.QueryRow(ctx,
 		`SELECT COALESCE(EXTRACT(EPOCH FROM now() - min(created_at)), 0)::double precision
-		   FROM workflow WHERE finished_at IS NULL`).Scan(&snap.OldestOpenAgeSec)
+		   FROM workflow WHERE finished_at IS NULL
+		     AND (NULLIF($1, '')::uuid IS NULL OR tenant_id = NULLIF($1, '')::uuid)`, tenantID).Scan(&snap.OldestOpenAgeSec)
 	if err != nil {
 		return nil, mapQueryErr(err, "metrics oldest open age")
 	}
 
 	err = s.pool.QueryRow(ctx,
 		`SELECT count(*),
-		        COALESCE(EXTRACT(EPOCH FROM now() - min(created_at)), 0)::double precision
-		   FROM outbox WHERE published_at IS NULL AND failed_at IS NULL`).
+		        COALESCE(EXTRACT(EPOCH FROM now() - min(o.created_at)), 0)::double precision
+		   FROM outbox o JOIN workflow w ON w.id = o.workflow_id
+		  WHERE o.published_at IS NULL AND o.failed_at IS NULL
+		    AND (NULLIF($1, '')::uuid IS NULL OR w.tenant_id = NULLIF($1, '')::uuid)`, tenantID).
 		Scan(&snap.OutboxUnpublished, &snap.OutboxOldestAgeSec)
 	if err != nil {
 		return nil, mapQueryErr(err, "metrics outbox pending")
@@ -101,9 +116,12 @@ func (s *Store) MetricsSnapshot(ctx context.Context) (*MetricsSnapshot, error) {
 	rows, err = s.pool.Query(ctx,
 		`SELECT r.relay_name, r.last_seq,
 		        COALESCE(EXTRACT(EPOCH FROM now() - r.updated_at), 0)::double precision,
-		        (SELECT count(*) FROM outbox o
-		          WHERE o.seq > r.last_seq AND o.published_at IS NULL AND o.failed_at IS NULL)
-		   FROM relay_checkpoint r ORDER BY r.relay_name`)
+		        (SELECT count(*) FROM outbox o JOIN workflow w ON w.id = o.workflow_id
+		          WHERE o.seq > r.last_seq AND o.published_at IS NULL AND o.failed_at IS NULL
+		            AND (NULLIF($1, '')::uuid IS NULL OR w.tenant_id = NULLIF($1, '')::uuid))
+		   FROM relay_checkpoint r
+		  WHERE NULLIF($1, '')::uuid IS NULL
+		  ORDER BY r.relay_name`, tenantID)
 	if err != nil {
 		return nil, mapQueryErr(err, "metrics relay stats")
 	}
@@ -122,11 +140,13 @@ func (s *Store) MetricsSnapshot(ctx context.Context) (*MetricsSnapshot, error) {
 	rows.Close()
 
 	rows, err = s.pool.Query(ctx,
-		`SELECT class,
-		        count(*) FILTER (WHERE resolved_at IS NULL),
-		        COALESCE(EXTRACT(EPOCH FROM now() - min(created_at)
-		                         FILTER (WHERE resolved_at IS NULL)), 0)::double precision
-		   FROM dead_letter GROUP BY class`)
+		`SELECT d.class,
+		        count(*) FILTER (WHERE d.resolved_at IS NULL),
+		        COALESCE(EXTRACT(EPOCH FROM now() - min(d.created_at)
+		                         FILTER (WHERE d.resolved_at IS NULL)), 0)::double precision
+		   FROM dead_letter d JOIN workflow w ON w.id = d.workflow_id
+		  WHERE (NULLIF($1, '')::uuid IS NULL OR w.tenant_id = NULLIF($1, '')::uuid)
+		  GROUP BY d.class`, tenantID)
 	if err != nil {
 		return nil, mapQueryErr(err, "metrics dlq stats")
 	}
@@ -145,8 +165,10 @@ func (s *Store) MetricsSnapshot(ctx context.Context) (*MetricsSnapshot, error) {
 	rows.Close()
 
 	rows, err = s.pool.Query(ctx,
-		`SELECT COALESCE(classification, 'UNCLASSIFIED'), count(*)
-		   FROM inbound_event GROUP BY 1`)
+		`SELECT COALESCE(e.classification, 'UNCLASSIFIED'), count(*)
+		   FROM inbound_event e JOIN workflow w ON w.id = e.workflow_id
+		  WHERE (NULLIF($1, '')::uuid IS NULL OR w.tenant_id = NULLIF($1, '')::uuid)
+		  GROUP BY 1`, tenantID)
 	if err != nil {
 		return nil, mapQueryErr(err, "metrics classification census")
 	}
@@ -166,8 +188,11 @@ func (s *Store) MetricsSnapshot(ctx context.Context) (*MetricsSnapshot, error) {
 	rows.Close()
 
 	rows, err = s.pool.Query(ctx,
-		`SELECT COALESCE(from_state,''), COALESCE(to_state,''), reason_code, count(*)
-		   FROM audit_event WHERE kind = 'TRANSITION' GROUP BY 1, 2, 3`)
+		`SELECT COALESCE(a.from_state,''), COALESCE(a.to_state,''), a.reason_code, count(*)
+		   FROM audit_event a JOIN workflow w ON w.id = a.workflow_id
+		  WHERE a.kind = 'TRANSITION'
+		    AND (NULLIF($1, '')::uuid IS NULL OR w.tenant_id = NULLIF($1, '')::uuid)
+		  GROUP BY 1, 2, 3`, tenantID)
 	if err != nil {
 		return nil, mapQueryErr(err, "metrics transitions census")
 	}
@@ -186,8 +211,9 @@ func (s *Store) MetricsSnapshot(ctx context.Context) (*MetricsSnapshot, error) {
 	rows.Close()
 
 	err = s.pool.QueryRow(ctx,
-		`SELECT count(*) FROM step
-		  WHERE lease_expires_at IS NOT NULL AND lease_expires_at > now()`).Scan(&snap.LeasesHeld)
+		`SELECT count(*) FROM step s JOIN workflow w ON w.id = s.workflow_id
+		  WHERE s.lease_expires_at IS NOT NULL AND s.lease_expires_at > now()
+		    AND (NULLIF($1, '')::uuid IS NULL OR w.tenant_id = NULLIF($1, '')::uuid)`, tenantID).Scan(&snap.LeasesHeld)
 	if err != nil {
 		return nil, mapQueryErr(err, "metrics leases held")
 	}

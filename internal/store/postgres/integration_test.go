@@ -17,6 +17,7 @@ import (
 
 	"github.com/lakhyach/rellia/internal/engine"
 	"github.com/lakhyach/rellia/internal/id"
+	workspace "github.com/lakhyach/rellia/internal/tenant"
 )
 
 // T-INT tier (RELIABILITY_AND_FAILURE_TEST_PLAN §1). These run only under the
@@ -156,8 +157,8 @@ func TestStore_MigrateFreshAndVersion(t *testing.T) {
 	if dirty {
 		t.Fatal("schema is dirty after fresh migrate")
 	}
-	if v != 4 {
-		t.Fatalf("schema version = %d, want 4 (0001 through 0004)", v)
+	if v != 5 {
+		t.Fatalf("schema version = %d, want 5 (0001 through 0005)", v)
 	}
 	// A second Migrate must be a safe no-op (reproducible apply).
 	if err := testStore.Migrate(ctxc()); err != nil {
@@ -183,6 +184,55 @@ func TestStore_CreateIsAtomic(t *testing.T) {
 	}
 	if count(t, `SELECT count(*) FROM outbox WHERE workflow_id=$1`, wfID) < 1 {
 		t.Fatal("first-step command intent missing from outbox")
+	}
+}
+
+func TestStore_AccountWorkspacesAreIsolated(t *testing.T) {
+	reset(t)
+	a, b := workspace.WithID(ctxc(), id.New()), workspace.WithID(ctxc(), id.New())
+	steps := json.RawMessage(`[{"type":"task"}]`)
+	for _, ctx := range []context.Context{a, b} {
+		if _, err := testStore.RegisterDefinition(ctx, "shared-name", 1, steps); err != nil {
+			t.Fatal(err)
+		}
+	}
+	create := func(ctx context.Context) engine.Workflow {
+		out, err := testStore.CreateWorkflow(ctx, CreateParams{
+			IdempotencyKey: "same-key-in-separate-workspaces", DefName: "shared-name", DefVersion: 1,
+			DefSnapshot: steps, BusinessKey: "same-business-key", Input: json.RawMessage(`{}`),
+			Deadline: time.Now().Add(time.Minute), Steps: []engine.StepSpec{{Type: "task", MaxAttempts: 1}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out.Workflow
+	}
+	wa, wb := create(a), create(b)
+	if wa.ID == wb.ID {
+		t.Fatal("different workspaces received the same workflow")
+	}
+	if _, err := testStore.GetWorkflowDetail(a, wa.ID); err != nil {
+		t.Fatalf("owner cannot read its workflow: %v", err)
+	}
+	if _, err := testStore.GetWorkflowDetail(a, wb.ID); err == nil {
+		t.Fatal("workspace A read workspace B's workflow")
+	}
+	if _, err := testStore.LoadWorkflow(b, wa.ID); err == nil {
+		t.Fatal("workspace B loaded workspace A's workflow")
+	}
+	listed, err := testStore.ListWorkflows(a, "", "", "", 25)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(listed) != 1 || listed[0].ID != wa.ID {
+		t.Fatalf("workspace A workflow list = %#v", listed)
+	}
+	defs, err := testStore.ListDefinitions(a, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(defs) != 1 || defs[0].Name != "shared-name" {
+		t.Fatalf("workspace A definitions = %#v", defs)
 	}
 }
 
@@ -573,8 +623,8 @@ func TestStore_NotFoundIsNotSilent(t *testing.T) {
 // reverses (every durable object gone, migrate version back to nil) and that
 // re-applying up restores a clean, current, usable schema.
 func TestStore_MigrateDownRoundTrip(t *testing.T) {
-	// TestMain migrated fresh, so the schema is at version 4 here.
-	if err := testStore.MigrateDown(ctxc(), 4); err != nil {
+	// TestMain migrated fresh, so the schema is at version 5 here.
+	if err := testStore.MigrateDown(ctxc(), 5); err != nil {
 		t.Fatalf("migrate down: %v", err)
 	}
 	v, dirty, err := testStore.SchemaVersion(ctxc())
@@ -593,7 +643,7 @@ func TestStore_MigrateDownRoundTrip(t *testing.T) {
 		"rellia_sandbox_session", "rellia_sandbox_run", "rellia_sandbox_event"); n != 0 {
 		t.Fatalf("durable tables remaining after down = %d, want 0", n)
 	}
-	// Re-apply up: schema returns to version 4, not dirty.
+	// Re-apply up: schema returns to version 5, not dirty.
 	if err := testStore.Migrate(ctxc()); err != nil {
 		t.Fatalf("re-migrate up: %v", err)
 	}
@@ -601,8 +651,8 @@ func TestStore_MigrateDownRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("version after re-up: %v", err)
 	}
-	if dirty || v != 4 {
-		t.Fatalf("after re-up version=%d dirty=%v, want version=4 dirty=false", v, dirty)
+	if dirty || v != 5 {
+		t.Fatalf("after re-up version=%d dirty=%v, want version=5 dirty=false", v, dirty)
 	}
 	// Prove the re-created schema is genuinely live: a full create/start/apply
 	// still drives a workflow to COMPLETED.

@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping improve Rellia. Changes should keep the workflow state machine, API contracts, data boundaries, and public demo copy aligned.
+Thanks for helping improve Rellia. Changes should keep the workflow state machine, API contracts, account boundaries, and product copy aligned.
 
 ## Before opening a pull request
 
@@ -13,7 +13,7 @@ Thanks for helping improve Rellia. Changes should keep the workflow state machin
 ## Review checklist
 
 - Are retries, compensation, duplicate delivery, and terminal-state behavior explicit?
-- Are public sandbox reads and writes scoped to a validated session?
+- Are workflow reads and writes scoped to a verified account identity?
 - Are request sizes, network destinations, timeouts, and persistence bounds defined?
 - Does the UI distinguish live engine behavior from simulated business side effects?
 - Does observability expose useful state without exposing secrets or visitor tokens?

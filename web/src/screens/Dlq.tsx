@@ -67,13 +67,13 @@ export function Dlq() {
   // investigation header reflects the real backlog at a glance.
   const metrics = useMetrics();
   const dlqTotal = metrics.data
-    ? byLabel(metrics.data, "fathom_dlq_depth", "class").reduce(
+    ? byLabel(metrics.data, "rellia_dlq_depth", "class").reduce(
         (a, r) => a + r.value,
         0,
       )
     : null;
   const oldestDlq = metrics.data
-    ? gaugeValue(metrics.data, "fathom_dlq_oldest_age_seconds")
+    ? gaugeValue(metrics.data, "rellia_dlq_oldest_age_seconds")
     : null;
   const openHere = items.filter((d) => !d.resolved_at).length;
   const resolvedHere = items.filter((d) => d.resolved_at).length;

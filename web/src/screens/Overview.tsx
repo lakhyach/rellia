@@ -1,6 +1,6 @@
 /* Overview — the Phase 8.1 command centre, recomposed to the reference.
    Two data planes, kept visibly apart:
-   • the durable census (fathom_workflows_total) answers "what exists now";
+   • the durable census (rellia_workflows_total) answers "what exists now";
    • the placement walk (GET /v1/workflows, cursor-paged client-side) is the
      only thing that carries time, so every trend, percentile and age on this
      screen is computed from those real rows.
@@ -190,23 +190,23 @@ export function Overview() {
 
   /* ---- wired signals ---- */
   const dlqDepth = metrics.data
-    ? byLabel(metrics.data, "fathom_dlq_depth", "class")
+    ? byLabel(metrics.data, "rellia_dlq_depth", "class")
     : [];
   const dlqTotal = dlqDepth.reduce((a, r) => a + r.value, 0);
   const oldestDlq = metrics.data
-    ? gaugeValue(metrics.data, "fathom_dlq_oldest_age_seconds")
+    ? gaugeValue(metrics.data, "rellia_dlq_oldest_age_seconds")
     : null;
   const oldestOpen = metrics.data
-    ? gaugeValue(metrics.data, "fathom_oldest_open_workflow_age_seconds")
+    ? gaugeValue(metrics.data, "rellia_oldest_open_workflow_age_seconds")
     : null;
   const outboxDepth = metrics.data
-    ? gaugeValue(metrics.data, "fathom_outbox_unpublished_count")
+    ? gaugeValue(metrics.data, "rellia_outbox_unpublished_count")
     : null;
   const outboxAge = metrics.data
-    ? gaugeValue(metrics.data, "fathom_outbox_oldest_unpublished_age_seconds")
+    ? gaugeValue(metrics.data, "rellia_outbox_oldest_unpublished_age_seconds")
     : null;
   const leases = metrics.data
-    ? gaugeValue(metrics.data, "fathom_worker_leases_held")
+    ? gaugeValue(metrics.data, "rellia_worker_leases_held")
     : null;
   const idleSince =
     plane.last === null ? null : Math.max(0, now - Math.min(plane.last, now));

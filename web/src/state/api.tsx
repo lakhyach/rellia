@@ -3,8 +3,10 @@
    hammers 4xx failures. Server state lives ONLY in this query cache —
    no second copy of engine state in client stores (UI spec §5). */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, type ReactNode } from "react";
 
+import { getSupabaseAccessToken } from "../auth/client";
+import { useAuth } from "../auth/AuthProvider";
 import { RelliaClient } from "../api/client";
 import { Endpoints } from "../api/endpoints";
 import { RateLimitError } from "../api/errors";
@@ -14,12 +16,13 @@ const ApiCtx = createContext<Endpoints | null>(null);
 
 export function ApiProvider({ children }: { children: ReactNode }) {
   const settings = useSettings();
+  const auth = useAuth();
 
   const endpoints = useMemo(() => {
     // Rebuilt when the key changes; the getter reads the current token so a
     // long-lived query never caches a stale credential.
     const client = new RelliaClient({
-      getKey: () => settings.key?.token ?? null,
+      getToken: async () => (await getSupabaseAccessToken()) ?? settings.key?.token ?? null,
     });
     return new Endpoints(client);
   }, [settings.key?.token]);
@@ -51,6 +54,10 @@ export function ApiProvider({ children }: { children: ReactNode }) {
       }),
     [],
   );
+
+  useEffect(() => {
+    queryClient.clear();
+  }, [queryClient, auth.user?.id]);
 
   return (
     <ApiCtx.Provider value={endpoints}>

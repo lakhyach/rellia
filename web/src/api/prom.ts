@@ -1,5 +1,5 @@
 /* Prometheus exposition-format parser (text/plain; version=0.0.4 subset —
-   exactly what client_golang v1.25 writes). Only the 11 fathom_* series the
+   exactly what client_golang v1.25 writes). Only the 11 rellia_* series the
    collector registers are surfaced; unknown families are parsed but ignored
    by screens. No fake series, ever (UI spec §3.5 honesty rule 1). */
 
@@ -49,7 +49,7 @@ export function parsePrometheus(text: string): MetricMap {
     const parsed = parseSampleLine(line);
     if (!parsed) continue;
     // Families are keyed by EXACT sample name: folding _sum/_count into a
-    // parent would corrupt real gauges like fathom_outbox_unpublished_count.
+    // parent would corrupt real gauges like rellia_outbox_unpublished_count.
     // No histogram is wired server-side yet (gap G5), so no folding is needed.
     const fam =
       out[parsed.name] ??
@@ -143,9 +143,9 @@ export interface CensusRow {
   count: number;
 }
 
-/** fathom_workflows_total{def_name,state} — the durable census for Overview. */
+/** rellia_workflows_total{def_name,state} — the durable census for Overview. */
 export function workflowCensus(map: MetricMap): CensusRow[] {
-  const fam = map["fathom_workflows_total"];
+  const fam = map["rellia_workflows_total"];
   if (!fam) return [];
   return fam.samples
     .filter(

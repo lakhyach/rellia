@@ -12,19 +12,15 @@ import { AnimatePresence, motion } from "motion/react";
 import {
   ChartLine,
   ChevronDown,
-  Copy,
   Gauge,
-  KeyRound,
   LayoutDashboard,
   ListChecks,
   MailWarning,
   Menu,
-  Play,
   Plus,
   ScrollText,
   Search,
   Settings,
-  Settings2,
   Sparkles,
   X,
 } from "lucide-react";
@@ -50,14 +46,12 @@ import {
 } from "@/components/ui/tooltip";
 import { RelliaMark } from "@/components/brand";
 import { CreateWorkflowModal } from "../components/CreateWorkflowModal";
-import { useToast } from "../components/ui";
 import { CommandMenu } from "./CommandMenu";
-import { useSettings } from "../state/settings";
+import { useAuth } from "../auth/AuthProvider";
 import { cn } from "@/lib/utils";
 
 const NAV = [
   { to: "/", label: "Overview", Icon: LayoutDashboard, end: true },
-  { to: "/demo", label: "Demo", Icon: Play, end: true },
   { to: "/workflows", label: "Workflows", Icon: ListChecks },
   { to: "/dlq", label: "Dead Letter", Icon: MailWarning },
   { to: "/events", label: "Events & Audit", Icon: ScrollText },
@@ -72,22 +66,17 @@ export function Shell() {
   const [q, setQ] = useState("");
   const navigate = useNavigate();
   const location = useLocation();
-  const settings = useSettings();
-  const toast = useToast();
-  const publicDemo = !settings.key;
-  const publicSandbox = location.pathname === "/demo";
-  const demoPath =
-    location.pathname === "/demo" || (location.pathname === "/" && publicDemo);
-  const readyz = useReadyz(!demoPath);
-  const healthz = useHealthz(!demoPath);
-  const metrics = useMetrics(!demoPath);
+  const { user, signOut } = useAuth();
+  const readyz = useReadyz();
+  const healthz = useHealthz();
+  const metrics = useMetrics();
 
   const reachable = !healthz.isError && !healthz.isLoading;
   const ready = readyz.data?.status === "ready";
   const readyReason =
     readyz.data?.status === "unavailable" ? readyz.data.reason : undefined;
   const leases = metrics.data
-    ? gaugeValue(metrics.data, "fathom_worker_leases_held")
+    ? gaugeValue(metrics.data, "rellia_worker_leases_held")
     : null;
 
   const searchRef = useRef<HTMLInputElement>(null);
@@ -136,25 +125,15 @@ export function Shell() {
     setQ("");
   };
 
-  const role = settings.key?.role;
-  const roleLabel = role
-    ? role.charAt(0).toUpperCase() + role.slice(1)
-    : "No key";
+  const role = "member";
+  const roleLabel = "Workspace";
 
-  const engine = demoPath
-    ? publicSandbox
-      ? { tone: "completed" as const, label: "Public sandbox" }
-      : { tone: "warn" as const, label: "Read-only preview" }
-    : !reachable
+  const engine = !reachable
     ? { tone: "negative" as const, label: "Control plane offline" }
     : ready
       ? { tone: "completed" as const, label: "Engine healthy" }
       : { tone: "warn" as const, label: "Engine degraded" };
-  const detail = demoPath
-    ? publicSandbox
-      ? "temporary isolated runs · synthetic side effects"
-      : "no operator key · connect to inspect live data"
-    : !reachable
+  const detail = !reachable
     ? "start the control service or check the proxy"
     : readyReason === "relay_lag"
       ? "readyz: relay lag over threshold"
@@ -171,7 +150,7 @@ export function Shell() {
     engineTone: engine.tone,
     detail,
     leases,
-    keyLabel: settings.key ? settings.key.label : null,
+    keyLabel: user?.email ?? null,
     role,
   };
 
@@ -221,7 +200,7 @@ export function Shell() {
                 <Menu className="size-5" />
               </Button>
 
-              {!publicDemo && (
+              {
                 <form
                   className="relative flex h-10 min-w-0 max-w-[440px] flex-1 items-center"
                   role="search"
@@ -246,11 +225,10 @@ export function Shell() {
                   /
                 </kbd>
                 </form>
-              )}
+              }
 
               <div className="ml-auto flex items-center gap-2">
-                {!publicDemo && (
-                  <Button
+                <Button
                     variant="ghost"
                     size="sm"
                     className="hidden h-10 gap-2 rounded-full border border-border/70 bg-canvas/60 px-3.5 text-sm font-medium text-muted-foreground hover:bg-canvas hover:text-foreground md:inline-flex"
@@ -267,7 +245,6 @@ export function Shell() {
                       ⌘K
                     </kbd>
                   </Button>
-                )}
 
                 {/* key identity — the reference's avatar slot, used honestly */}
                 <DropdownMenu>
@@ -276,34 +253,24 @@ export function Shell() {
                       type="button"
                       className={cn(
                         "hidden h-10 items-center gap-2 rounded-full border py-0 pr-2.5 pl-1 transition-colors data-[state=open]:border-primary/45 sm:flex",
-                        role
-                          ? "border-primary/25 bg-primary/10"
-                          : "border-st-warn/35 bg-st-warn/10",
+                        "border-primary/25 bg-primary/10",
                       )}
-                      title={
-                        role
-                          ? `Presented key acts with the ${role} role`
-                          : publicSandbox
-                            ? "Operator key not set; the public sandbox is available"
-                            : "No API key presented"
-                      }
+                      title={`Signed in as ${user?.email ?? "workspace member"}`}
                     >
                       <span
                         className={cn(
                           "grid size-8 shrink-0 place-items-center rounded-full text-sm font-bold",
-                          role
-                            ? "bg-primary text-primary-foreground"
-                            : "bg-st-warn text-primary-foreground",
+                          "bg-primary text-primary-foreground",
                         )}
                       >
-                        {role ? roleLabel.charAt(0) : "?"}
+                        {(user?.email?.[0] ?? "R").toUpperCase()}
                       </span>
                       <span className="flex min-w-0 flex-col leading-tight">
                         <strong className="truncate text-xs font-semibold text-foreground">
                           {roleLabel}
                         </strong>
                         <span className="max-w-28 truncate text-[10px] text-muted-foreground">
-                          {settings.key ? settings.key.label : "present a key"}
+                          {user?.email ?? "Signed in"}
                         </span>
                       </span>
                       <ChevronDown
@@ -315,60 +282,17 @@ export function Shell() {
                   <DropdownMenuContent align="end" className="w-60">
                     <DropdownMenuLabel>
                       <span className="block truncate text-[11px] font-normal text-muted-foreground">
-                        {settings.key
-                          ? `Key label “${settings.key.label}” · ${role ?? "role not declared"}`
-                          : publicSandbox
-                            ? "Public sandbox is available; operator /v1 reads need a key"
-                            : "No key presented — /v1 reads answer 401"}
+                        {user?.email ?? "Rellia account"}
                       </span>
                     </DropdownMenuLabel>
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem onSelect={() => navigate("/settings")}>
-                      <Settings2 />
-                      Key settings
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      disabled={!settings.key}
-                      onSelect={() => {
-                        const label = settings.key?.label ?? "";
-                        navigator.clipboard
-                          ?.writeText(label)
-                          .then(() =>
-                            toast({
-                              tone: "ok",
-                              text: `Key label “${label}” copied`,
-                            }),
-                          )
-                          .catch(() =>
-                            toast({
-                              tone: "bad",
-                              text: "Clipboard unavailable in this browser",
-                            }),
-                          );
-                      }}
-                    >
-                      <Copy />
-                      Copy key label
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                      disabled={!settings.key}
-                      onSelect={() => {
-                        settings.clearKey();
-                        toast({
-                          tone: "warn",
-                          text: "Presented key cleared from this browser",
-                        });
-                      }}
-                    >
-                      <KeyRound />
-                      Clear presented key
+                    <DropdownMenuItem onSelect={() => void signOut()}>
+                      Sign out
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
 
-                {settings.key && (
-                  <Button
+                <Button
                     size="sm"
                     className="h-10 rounded-full px-4 font-semibold"
                     onClick={() => setCreating(true)}
@@ -378,27 +302,9 @@ export function Shell() {
                     <span className="hidden sm:inline">New workflow</span>
                     <span className="sm:hidden">New</span>
                   </Button>
-                )}
               </div>
             </header>
 
-            {!settings.key && !demoPath && (
-              <div
-                className="mx-1 mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-st-warn/30 bg-st-warn/10 px-4 py-2.5 text-sm text-foreground/90"
-                role="status"
-              >
-                <span>
-                  No API key presented — every{" "}
-                  <code className="font-mono text-xs">/v1</code> read will
-                  answer 401.
-                </span>
-                <NavLink to="/settings">
-                  <Button variant="outline" size="xs">
-                    Present a key
-                  </Button>
-                </NavLink>
-              </div>
-            )}
 
             <main
               id="rellia-main"
@@ -420,11 +326,11 @@ export function Shell() {
           </div>
         </div>
 
-        {settings.key && <CommandMenu
+        <CommandMenu
           open={palette}
           onClose={() => setPalette(false)}
           onNewWorkflow={() => setCreating(true)}
-        />}
+        />
         {creating && <CreateWorkflowModal onClose={() => setCreating(false)} />}
       </div>
     </TooltipProvider>
@@ -508,10 +414,7 @@ function RailContent({
         )}
         aria-label="Primary"
       >
-        {(keyLabel
-          ? NAV
-          : NAV.filter((item) => item.to === "/demo" || item.to === "/settings")
-        ).map(({ to, label, Icon, end }) => {
+        {NAV.map(({ to, label, Icon, end }) => {
           // Radix Slot stringifies className, so NavLink's render-function form can't reach it.
           const active = end
             ? pathname === to

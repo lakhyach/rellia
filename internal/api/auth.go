@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	workspace "github.com/lakhyach/rellia/internal/tenant"
 )
 
 // Role is the ADR-013 authority ladder. Higher roles subsume lower ones:
@@ -120,6 +122,10 @@ func credFrom(ctx context.Context) (Credential, bool) {
 	return c, ok
 }
 
+func tenantFrom(ctx context.Context) string {
+	return workspace.ID(ctx)
+}
+
 func requestID(ctx context.Context) string {
 	id, _ := ctx.Value(ctxRequestID).(string)
 	return id
@@ -161,6 +167,36 @@ func (k *Keys) lookup(token string) (Credential, bool) {
 		}
 	}
 	return out, found
+}
+
+func (s *Server) authenticate(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if !ok || token == "" {
+			s.unauthenticated(w, r, "Authorization: Bearer <access-token> is required")
+			return
+		}
+		if cred, found := s.keys.lookup(token); found {
+			ctx := context.WithValue(r.Context(), ctxCred, cred)
+			next.ServeHTTP(w, r.WithContext(ctx))
+			return
+		}
+		if s.verifier != nil {
+			tenant, err := s.verifier.tenant(r.Context(), token)
+			if err == nil {
+				cred := Credential{Label: "account:" + tenant, Role: RoleAdmin}
+				ctx := context.WithValue(r.Context(), ctxCred, cred)
+				ctx = workspace.WithID(ctx, tenant)
+				next.ServeHTTP(w, r.WithContext(ctx))
+				return
+			}
+		}
+		s.unauthenticated(w, r, "the presented access token is not valid")
+	})
+}
+
+func (s *Server) unauthenticated(w http.ResponseWriter, r *http.Request, detail string) {
+	writeProblem(w, r, s.log, Problem{Type: "https://rellia-workflow.vercel.app/problems/unauthenticated", Title: "Unauthenticated", Status: http.StatusUnauthorized, Code: "UNAUTHENTICATED", Detail: detail})
 }
 
 func constantTimeEqual(a, b string) bool {

@@ -11,6 +11,7 @@ import (
 
 	"github.com/lakhyach/rellia/internal/engine"
 	"github.com/lakhyach/rellia/internal/id"
+	workspace "github.com/lakhyach/rellia/internal/tenant"
 	"github.com/lakhyach/rellia/internal/tracing"
 )
 
@@ -68,6 +69,8 @@ type CreateParams struct {
 	IdempotencyTTL time.Duration // 0 => default
 }
 
+const systemTenantID = "00000000-0000-7000-8000-000000000001"
+
 // CreateOutcome reports what a create call durably produced.
 type CreateOutcome struct {
 	Workflow engine.Workflow
@@ -84,7 +87,7 @@ type CreateOutcome struct {
 func (s *Store) LoadWorkflow(ctx context.Context, wfID string) (engine.Workflow, error) {
 	var wf engine.Workflow
 	err := s.pool.QueryRow(ctx,
-		`SELECT id, state, version FROM workflow WHERE id = $1`, wfID,
+		`SELECT id, state, version FROM workflow WHERE id = $1 AND ($2::uuid IS NULL OR tenant_id = $2)`, wfID, scopeTenant(ctx),
 	).Scan(&wf.ID, &wf.State, &wf.Version)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return wf, NotFoundError{WorkflowID: wfID}
@@ -124,12 +127,12 @@ func (s *Store) loadSteps(ctx context.Context, wfID string) ([]engine.Step, erro
 // machine's classification see a stable, current snapshot (SM §2 guards run in
 // one tx). forUpdate is mandatory for every mutation path.
 func loadSnapshotInTx(ctx context.Context, tx pgx.Tx, wfID string, forUpdate bool) (engine.Workflow, error) {
-	q := `SELECT id, state, version FROM workflow WHERE id = $1`
+	q := `SELECT id, state, version FROM workflow WHERE id = $1 AND ($2::uuid IS NULL OR tenant_id = $2)`
 	if forUpdate {
 		q += ` FOR UPDATE`
 	}
 	var wf engine.Workflow
-	err := tx.QueryRow(ctx, q, wfID).Scan(&wf.ID, &wf.State, &wf.Version)
+	err := tx.QueryRow(ctx, q, wfID, scopeTenant(ctx)).Scan(&wf.ID, &wf.State, &wf.Version)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return wf, NotFoundError{WorkflowID: wfID}
 	}
@@ -188,10 +191,10 @@ func (s *Store) CreateWorkflow(ctx context.Context, p CreateParams) (CreateOutco
 	//    concurrent writer own the create; the loser blocks on the row lock and
 	//    then replays or conflicts against the committed outcome.
 	tag, err := tx.Exec(ctx,
-		`INSERT INTO api_idempotency (key, request_hash, expires_at)
-		 VALUES ($1, $2, $3)
-		 ON CONFLICT (key) DO NOTHING`,
-		p.IdempotencyKey, hash, time.Now().UTC().Add(ttl))
+		`INSERT INTO api_idempotency (tenant_id, key, request_hash, expires_at)
+		 VALUES ($1, $2, $3, $4)
+		 ON CONFLICT (tenant_id, key) DO NOTHING`,
+		createTenant(ctx), p.IdempotencyKey, hash, time.Now().UTC().Add(ttl))
 	if err != nil {
 		return CreateOutcome{}, mapQueryErr(err, "reserve idempotency")
 	}
@@ -201,13 +204,13 @@ func (s *Store) CreateWorkflow(ctx context.Context, p CreateParams) (CreateOutco
 		var stored []byte
 		var existingID *string
 		err := tx.QueryRow(ctx,
-			`SELECT request_hash, workflow_id FROM api_idempotency WHERE key = $1 FOR UPDATE`,
-			p.IdempotencyKey).Scan(&stored, &existingID)
+			`SELECT request_hash, workflow_id FROM api_idempotency WHERE tenant_id = $1 AND key = $2 FOR UPDATE`,
+			createTenant(ctx), p.IdempotencyKey).Scan(&stored, &existingID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			// Concurrent creator rolled back; re-insert under us.
 			if _, err := tx.Exec(ctx,
-				`INSERT INTO api_idempotency (key, request_hash, expires_at) VALUES ($1, $2, $3)`,
-				p.IdempotencyKey, hash, time.Now().UTC().Add(ttl)); err != nil {
+				`INSERT INTO api_idempotency (tenant_id, key, request_hash, expires_at) VALUES ($1, $2, $3, $4)`,
+				createTenant(ctx), p.IdempotencyKey, hash, time.Now().UTC().Add(ttl)); err != nil {
 				return CreateOutcome{}, mapQueryErr(err, "reserve idempotency retry")
 			}
 		} else if err != nil {
@@ -244,9 +247,9 @@ func (s *Store) CreateWorkflow(ctx context.Context, p CreateParams) (CreateOutco
 		return CreateOutcome{}, mapQueryErr(err, "savepoint")
 	}
 	if _, err := tx.Exec(ctx,
-		`INSERT INTO workflow (id, def_name, def_version, def_snapshot, state, version, business_key, input, deadline_at, created_at, updated_at)
-		 VALUES ($1,$2,$3,$4::jsonb,'QUEUED',1,$5,$6::jsonb,$7, now(), now())`,
-		newID, p.DefName, p.DefVersion, rawJSONText(p.DefSnapshot), p.BusinessKey, rawJSONText(p.Input), p.Deadline); err != nil {
+		`INSERT INTO workflow (id, tenant_id, def_name, def_version, def_snapshot, state, version, business_key, input, deadline_at, created_at, updated_at)
+		 VALUES ($1,$2,$3,$4,$5::jsonb,'QUEUED',1,$6,$7::jsonb,$8, now(), now())`,
+		newID, createTenant(ctx), p.DefName, p.DefVersion, rawJSONText(p.DefSnapshot), p.BusinessKey, rawJSONText(p.Input), p.Deadline); err != nil {
 		if isUniqueViolation(err, "workflow_active_business_key") {
 			if _, rerr := tx.Exec(ctx, `ROLLBACK TO SAVEPOINT wf_insert`); rerr != nil {
 				return CreateOutcome{}, mapQueryErr(rerr, "rollback savepoint")
@@ -284,8 +287,8 @@ func (s *Store) CreateWorkflow(ctx context.Context, p CreateParams) (CreateOutco
 
 	// 3. Bind the durable outcome to the key for future replays.
 	if _, err := tx.Exec(ctx,
-		`UPDATE api_idempotency SET workflow_id = $2 WHERE key = $1`,
-		p.IdempotencyKey, newID); err != nil {
+		`UPDATE api_idempotency SET workflow_id = $3 WHERE tenant_id = $1 AND key = $2`,
+		createTenant(ctx), p.IdempotencyKey, newID); err != nil {
 		return CreateOutcome{}, mapQueryErr(err, "record idempotency outcome")
 	}
 
@@ -771,12 +774,26 @@ func (s *Store) activeIDForBusinessKey(ctx context.Context, tx pgx.Tx, businessK
 	var existingID string
 	err := tx.QueryRow(ctx,
 		`SELECT id FROM workflow
-		 WHERE business_key = $1 AND `+terminalStateSQL+`
-		 ORDER BY created_at DESC LIMIT 1`, businessKey).Scan(&existingID)
+		 WHERE tenant_id = $1 AND business_key = $2 AND `+terminalStateSQL+`
+		 ORDER BY created_at DESC LIMIT 1`, createTenant(ctx), businessKey).Scan(&existingID)
 	if err != nil {
 		return "", mapQueryErr(err, "lookup active business key")
 	}
 	return existingID, nil
+}
+
+func createTenant(ctx context.Context) string {
+	if id := workspace.ID(ctx); id != "" {
+		return id
+	}
+	return systemTenantID
+}
+
+func scopeTenant(ctx context.Context) any {
+	if id := workspace.ID(ctx); id != "" {
+		return id
+	}
+	return nil // trusted internal API keys and worker paths retain system-wide visibility
 }
 
 // ---- encoding helpers ------------------------------------------------------

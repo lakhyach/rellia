@@ -2,11 +2,12 @@ import { lazy, Suspense, type ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { MotionConfig } from "motion/react";
 
+import { AuthProvider, useAuth } from "./auth/AuthProvider";
+import { SignIn } from "./auth/SignIn";
 import { ApiProvider } from "./state/api";
 import { SettingsProvider } from "./state/settings";
 import { ToastProvider } from "./components/ui";
 import { Shell } from "./shell/Shell";
-import { useSettings } from "./state/settings";
 
 const Overview = lazy(() =>
   import("./screens/Overview").then((m) => ({ default: m.Overview })),
@@ -32,27 +33,23 @@ const Settings = lazy(() =>
 const NotFound = lazy(() =>
   import("./screens/NotFound").then((m) => ({ default: m.NotFound })),
 );
-const Demo = lazy(() =>
-  import("./screens/Demo").then((m) => ({ default: m.Demo })),
-);
-
-function Home() {
-  const { key } = useSettings();
-  return key ? <Overview /> : <Demo />;
-}
-
-function KeyRequired({ children }: { children: ReactNode }) {
-  const { key } = useSettings();
-  return key ? <>{children}</> : <Navigate to="/demo" replace />;
+function SignedIn({ children }: { children: ReactNode }) {
+  const { configured, loading, user } = useAuth();
+  if (loading) {
+    return <div role="status" className="grid min-h-screen place-items-center text-sm text-muted-foreground">Opening your Rellia workspace…</div>;
+  }
+  if (!configured || !user) return <SignIn />;
+  return children;
 }
 
 export default function App() {
   return (
     <MotionConfig reducedMotion="user">
-      <SettingsProvider>
-        <ApiProvider>
-          <ToastProvider>
-            <BrowserRouter>
+      <AuthProvider>
+        <SettingsProvider>
+          <ApiProvider>
+            <ToastProvider>
+              <BrowserRouter>
               <Suspense
                 fallback={
                   <div
@@ -64,23 +61,24 @@ export default function App() {
                 }
               >
                 <Routes>
-                  <Route element={<Shell />}>
-                    <Route index element={<Home />} />
-                    <Route path="demo" element={<Demo />} />
-                    <Route path="workflows" element={<KeyRequired><Workflows /></KeyRequired>} />
-                    <Route path="workflows/:id" element={<KeyRequired><WorkflowDetail /></KeyRequired>} />
-                    <Route path="dlq" element={<KeyRequired><Dlq /></KeyRequired>} />
-                    <Route path="events" element={<KeyRequired><Events /></KeyRequired>} />
-                    <Route path="metrics" element={<KeyRequired><Metrics /></KeyRequired>} />
+                  <Route element={<SignedIn><Shell /></SignedIn>}>
+                    <Route index element={<Overview />} />
+                    <Route path="demo" element={<Navigate to="/" replace />} />
+                    <Route path="workflows" element={<Workflows />} />
+                    <Route path="workflows/:id" element={<WorkflowDetail />} />
+                    <Route path="dlq" element={<Dlq />} />
+                    <Route path="events" element={<Events />} />
+                    <Route path="metrics" element={<Metrics />} />
                     <Route path="settings" element={<Settings />} />
                     <Route path="*" element={<NotFound />} />
                   </Route>
                 </Routes>
               </Suspense>
-            </BrowserRouter>
-          </ToastProvider>
-        </ApiProvider>
-      </SettingsProvider>
+              </BrowserRouter>
+            </ToastProvider>
+          </ApiProvider>
+        </SettingsProvider>
+      </AuthProvider>
     </MotionConfig>
   );
 }

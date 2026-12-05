@@ -86,7 +86,7 @@ export function Metrics() {
     .sort((a, b) => b.count - a.count);
 
   const transitions = useMemo(() => {
-    const fam = map?.["fathom_workflow_transitions_total"];
+    const fam = map?.["rellia_workflow_transitions_total"];
     if (!fam) return [];
     const agg = new Map<string, { from: string; to: string; count: number }>();
     for (const s of fam.samples) {
@@ -101,7 +101,7 @@ export function Metrics() {
   }, [map]);
 
   const relayLag = useMemo(() => {
-    const fam = map?.["fathom_relay_publish_lag_seconds"];
+    const fam = map?.["rellia_relay_publish_lag_seconds"];
     return (fam?.samples ?? []).map((s: Sample) => ({
       key: s.labels.relay ?? "relay",
       value: Math.round(s.value * 1000) / 1000,
@@ -109,7 +109,7 @@ export function Metrics() {
   }, [map]);
 
   const relayUnacked = useMemo(() => {
-    const fam = map?.["fathom_relay_unacked_rows"];
+    const fam = map?.["rellia_relay_unacked_rows"];
     return (fam?.samples ?? []).map((s: Sample) => ({
       key: s.labels.relay ?? "relay",
       value: s.value,
@@ -117,21 +117,21 @@ export function Metrics() {
   }, [map]);
 
   const oldestOpen = map
-    ? gaugeValue(map, "fathom_oldest_open_workflow_age_seconds")
+    ? gaugeValue(map, "rellia_oldest_open_workflow_age_seconds")
     : null;
   const oldestDlq = map
-    ? gaugeValue(map, "fathom_dlq_oldest_age_seconds")
+    ? gaugeValue(map, "rellia_dlq_oldest_age_seconds")
     : null;
   const outboxDepth = map
-    ? gaugeValue(map, "fathom_outbox_unpublished_count")
+    ? gaugeValue(map, "rellia_outbox_unpublished_count")
     : null;
   const outboxAge = map
-    ? gaugeValue(map, "fathom_outbox_oldest_unpublished_age_seconds")
+    ? gaugeValue(map, "rellia_outbox_oldest_unpublished_age_seconds")
     : null;
-  const leases = map ? gaugeValue(map, "fathom_worker_leases_held") : null;
-  const dlqDepth = map ? byLabel(map, "fathom_dlq_depth", "class") : [];
+  const leases = map ? gaugeValue(map, "rellia_worker_leases_held") : null;
+  const dlqDepth = map ? byLabel(map, "rellia_dlq_depth", "class") : [];
   const classified = map
-    ? byLabel(map, "fathom_events_classified_total", "classification")
+    ? byLabel(map, "rellia_events_classified_total", "classification")
     : [];
 
   const active = ACTIVE.reduce((a, s) => a + (byState.get(s) ?? 0), 0);
@@ -143,7 +143,7 @@ export function Metrics() {
 
   const rawRows = map
     ? Object.values(map)
-        .filter((fam) => fam.name.startsWith("fathom_"))
+        .filter((fam) => fam.name.startsWith("rellia_"))
         .flatMap((fam) => fam.samples.map((s) => ({ fam: fam.name, s })))
     : [];
 

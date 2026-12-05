@@ -1,20 +1,12 @@
-/* Settings & connection diagnostics — Phase 8, Verdant Frame.
-   The operator presents their API key here (never baked into source); the key
-   spec is validated with the SAME parser the backend uses so the displayed role
-   hint matches enforcement. Connection diagnostics run the three real
-   unauthenticated probes. The definitions panel lists the live registry and —
-   for admin keys only — registers a new version, mirroring POST /v1/definitions
-   exactly (name, version>=1, steps document). */
+/* Account workspace, live connection diagnostics, and workflow definitions. */
 import { useMemo, useState } from "react";
 import {
   Check,
   Clock,
   Database,
-  KeyRound,
   Plug,
   ShieldAlert,
   User,
-  X,
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -42,13 +34,9 @@ import {
   useRegisterDefinition,
 } from "../api/hooks";
 import type { Readyz } from "../api/types";
-import {
-  parseKeySpec,
-  useSettings,
-  type Role,
-  type TimeFormat,
-} from "../state/settings";
+import { useSettings, type TimeFormat } from "../state/settings";
 import type { StatusTone } from "../theme/status";
+import { useAuth } from "../auth/AuthProvider";
 import {
   EmptyState,
   ErrorState,
@@ -63,37 +51,24 @@ import {
 
 export function Settings() {
   const settings = useSettings();
-  const toast = useToast();
-  const [draft, setDraft] = useState(settings.keySpec);
-  const parsed = useMemo(() => parseKeySpec(draft), [draft]);
-  const draftInvalid = draft.trim().length > 0 && parsed === null;
-
-  const saveKey = () => {
-    if (settings.setKeySpec(draft)) {
-      toast({ tone: "ok", text: "Key applied to this browser session" });
-    } else {
-      toast({ tone: "bad", text: "Malformed key spec — not saved" });
-    }
-  };
+  const { user } = useAuth();
 
   return (
     <div className="space-y-5">
       <PageHeader
         kicker="Configuration"
         title="Settings"
-        sub="The cockpit is stateless: it stores only this browser’s key and display preference, and reads every fact from the live control plane. Roles are enforced server-side — a reader key cannot write, no matter what this UI shows."
+        sub="Manage your account workspace, inspect live control-plane health, and define the workflows available to your team."
         side={
           <Badge
             variant="outline"
             className={cn(
               "gap-1.5",
-              settings.key
-                ? TONE[roleTone(settings.key.role)].badge
-                : TONE.pending.badge,
+              TONE.completed.badge,
             )}
           >
-            <KeyRound className="size-3" aria-hidden="true" />
-            {settings.key ? settings.key.role : "no key"}
+            <User className="size-3" aria-hidden="true" />
+            Account
           </Badge>
         }
       />
@@ -105,7 +80,7 @@ export function Settings() {
         <span className="inline-flex items-center gap-1.5">
           <User className="size-3.5" aria-hidden="true" /> identity{" "}
           <strong className="font-medium text-foreground">
-            {settings.key?.label ?? "—"}
+            {user?.email ?? "Signed in"}
           </strong>
         </span>
         <span className="inline-flex items-center gap-1.5">
@@ -117,7 +92,7 @@ export function Settings() {
         <span className="ml-auto inline-flex items-center gap-1.5">
           stateless ·{" "}
           <strong className="font-mono font-medium text-foreground">
-            localStorage
+            local preference
           </strong>{" "}
           only
         </span>
@@ -125,139 +100,36 @@ export function Settings() {
 
       <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
         <Panel
-          title={<h2 className="text-sm font-semibold">API key</h2>}
-          kicker="Authorization: Bearer …"
+          title={<h2 className="text-sm font-semibold">Account workspace</h2>}
+          kicker="Private workspace access"
         >
-          <div className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="key-spec">Key spec</Label>
-              <Input
-                id="key-spec"
-                className="font-mono"
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                placeholder="label:role:key   —   e.g. ops:operator:deadbeef…"
-                spellCheck={false}
-                aria-invalid={draftInvalid}
-                aria-describedby={
-                  draftInvalid ? "key-spec-error" : "key-spec-hint"
-                }
-                autoComplete="off"
-              />
-              <span
-                id="key-spec-hint"
-                className="block text-xs text-muted-foreground"
-              >
-                Accepted shapes:{" "}
-                <code className="font-mono">label:role:key</code> (role = reader
-                | operator | admin) or a bare key of 8+ chars. Stored only in{" "}
-                <code className="font-mono">localStorage</code> for this
-                browser.
-              </span>
-              {draftInvalid && (
-                <span
-                  id="key-spec-error"
-                  role="alert"
-                  className="block text-xs text-st-negative"
-                >
-                  Does not parse as a valid key spec.
-                </span>
-              )}
-              {parsed && (
-                <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-                  will present as
-                  <span className="font-medium text-foreground">
-                    {parsed.label} · role {parsed.role ?? "unknown"} ·{" "}
-                    <span className="font-mono">
-                      {parsed.token.slice(0, 4)}…
-                      {parsed.token.length > 4 ? parsed.token.slice(-2) : ""}
-                    </span>
-                  </span>
-                </p>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <Button size="sm" disabled={draftInvalid} onClick={saveKey}>
-                <KeyRound data-slot="icon" /> Apply key
-              </Button>
-              {settings.keySpec && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    settings.clearKey();
-                    setDraft("");
-                    toast({ tone: "warn", text: "Key cleared" });
-                  }}
-                >
-                  <X data-slot="icon" /> Clear
-                </Button>
-              )}
-            </div>
-
-            <p className="border-t border-border/60 pt-3 text-xs text-muted-foreground">
-              Current session:{" "}
-              {settings.key ? (
-                <>
-                  <strong className="font-medium text-foreground">
-                    {settings.key.label}
-                  </strong>{" "}
-                  · role {settings.key.role ?? "unknown"}
-                </>
-              ) : (
-                "no key presented — /v1 reads will 401."
-              )}
-            </p>
-          </div>
+          <p className="text-sm text-muted-foreground">
+            Your Rellia account is signed in. Workflow definitions, instances, audit history, and operator actions are scoped to this account.
+          </p>
         </Panel>
-
         <Panel
           title={<h2 className="text-sm font-semibold">Connection</h2>}
-          kicker="live probes (unauthenticated)"
+          kicker="Live control-plane probes"
         >
           <ConnectionDiagnostics />
           <div className="mt-4 space-y-2 border-t border-border/60 pt-4">
-            <span className="text-[11px] text-muted-foreground">
-              Time format
-            </span>
-            <ToggleGroup
-              type="single"
-              variant="outline"
-              spacing={2}
-              value={settings.timeFormat}
-              onValueChange={(v) => {
-                if (v) settings.setTimeFormat(v as TimeFormat);
-              }}
-            >
-              <ToggleGroupItem value="utc" className="gap-1.5 text-xs">
-                <Clock data-slot="icon" /> UTC (24 h)
-              </ToggleGroupItem>
-              <ToggleGroupItem value="local" className="gap-1.5 text-xs">
-                <Clock data-slot="icon" /> Browser local
-              </ToggleGroupItem>
+            <span className="text-[11px] text-muted-foreground">Time format</span>
+            <ToggleGroup type="single" variant="outline" spacing={2} value={settings.timeFormat}
+              onValueChange={(v) => { if (v) settings.setTimeFormat(v as TimeFormat); }}>
+              <ToggleGroupItem value="utc" className="gap-1.5 text-xs"><Clock data-slot="icon" /> UTC (24 h)</ToggleGroupItem>
+              <ToggleGroupItem value="local" className="gap-1.5 text-xs"><Clock data-slot="icon" /> Browser local</ToggleGroupItem>
             </ToggleGroup>
-            <p className="text-xs text-muted-foreground">
-              Applies to every timestamp in the cockpit. Now:{" "}
-              <TimeText iso={new Date().toISOString()} />
-            </p>
+            <p className="text-xs text-muted-foreground">Applies to every timestamp in the cockpit. Now: <TimeText iso={new Date().toISOString()} /></p>
           </div>
         </Panel>
       </div>
 
       <DefinitionsPanel
-        canRegister={settings.key?.role === "admin"}
-        hasKey={!!settings.key}
+        canRegister={true}
+        hasKey={true}
       />
     </div>
   );
-}
-
-function roleTone(role?: Role | null): StatusTone {
-  if (role === "admin") return "completed";
-  if (role === "operator") return "running";
-  return "pending";
 }
 
 /* --------------------------------- probes --------------------------------- */
@@ -361,8 +233,7 @@ function ProbeRow({
 
 /* ------------------------------- definitions ------------------------------ */
 
-const DEFAULT_STEPS =
-  '[\n  { "type": "reserve", "max_attempts": 3, "compensable": true, "compensator_task": "release" }\n]';
+const DEFAULT_STEPS = '[\n  { "type": "echo", "max_attempts": 1 }\n]';
 
 function DefinitionsPanel({
   canRegister,
@@ -423,7 +294,7 @@ function DefinitionsPanel({
               <EmptyState
                 icon={<ShieldAlert className="size-5" />}
                 title="Private operator registry"
-                hint="Connect your own API key to inspect or register definitions. Public demo examples are synthetic and isolated."
+                hint="Sign in to inspect and register definitions for your workspace."
               />
             </div>
           )}
@@ -522,8 +393,8 @@ function DefinitionsPanel({
               />
               <span>
                 This verb needs an{" "}
-                <strong className="font-medium">admin</strong> key — the server
-                answers 403 otherwise.
+                <strong className="font-medium">account</strong> — the server
+                scopes this definition to your workspace.
               </span>
             </p>
           )}
@@ -617,7 +488,7 @@ function DefinitionsPanel({
             </Button>
             {!canRegister && (
               <span className="text-xs text-muted-foreground">
-                Disabled: an admin key is required.
+                Sign in to register a definition.
               </span>
             )}
           </div>

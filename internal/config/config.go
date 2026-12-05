@@ -103,6 +103,7 @@ type Config struct {
 	ReadyMaxOutboxAge  time.Duration
 	DevEcho            bool // registers the deterministic echo sample participant
 	PublicAPI          bool // explicitly permits a non-loopback API bind in production
+	SupabaseURL        string
 }
 
 // Problems is a set of human-readable configuration errors. It never contains
@@ -135,6 +136,7 @@ const (
 	keyReadyMaxOutbox     = "FATHOM_READY_MAX_OUTBOX_AGE"
 	keyDevEcho            = "FATHOM_DEV_ECHO"
 	keyPublicAPI          = "FATHOM_PUBLIC_API"
+	keySupabaseURL        = "FATHOM_SUPABASE_URL"
 )
 
 var validLogLevels = map[string]bool{
@@ -304,6 +306,12 @@ func Load(getenv func(string) (string, bool)) (Config, error) {
 				problems = append(problems, fmt.Sprintf("%s=true requires %s=prod", keyPublicAPI, keyEnv))
 			}
 		}
+	}
+	if v, ok := lookup(getenv, keySupabaseURL); ok {
+		cfg.SupabaseURL = strings.TrimRight(strings.TrimSpace(v), "/")
+	}
+	if cfg.PublicAPI && cfg.SupabaseURL == "" {
+		problems = append(problems, fmt.Sprintf("%s is required when %s=true", keySupabaseURL, keyPublicAPI))
 	}
 
 	if len(problems) > 0 {

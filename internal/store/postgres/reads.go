@@ -56,7 +56,7 @@ func (s *Store) GetWorkflowDetail(ctx context.Context, wfID string) (WorkflowVie
 	err := s.pool.QueryRow(ctx,
 		`SELECT id, def_name, def_version, def_snapshot, state, version, business_key, input,
 		        deadline_at, next_attempt_at, created_at, updated_at, started_at, finished_at
-		   FROM workflow WHERE id = $1`, wfID,
+		   FROM workflow WHERE id = $1 AND ($2::uuid IS NULL OR tenant_id = $2)`, wfID, scopeTenant(ctx),
 	).Scan(&v.ID, &v.DefName, &v.DefVersion, &v.DefSnapshot, &v.State, &v.Version,
 		&v.BusinessKey, &v.Input, &v.DeadlineAt, &v.NextAttemptAt,
 		&v.CreatedAt, &v.UpdatedAt, &v.StartedAt, &v.FinishedAt)
@@ -111,9 +111,10 @@ func (s *Store) ListWorkflows(ctx context.Context, state, businessKey, afterID s
 		  WHERE ($1::text IS NULL OR state = $1)
 		    AND ($2::text IS NULL OR business_key = $2)
 		    AND ($3::uuid IS NULL OR id < $3)
+		    AND ($5::uuid IS NULL OR tenant_id = $5)
 		  ORDER BY id DESC
 		  LIMIT $4`,
-		nullStr(state), nullStr(businessKey), nullStr(afterID), limit)
+		nullStr(state), nullStr(businessKey), nullStr(afterID), limit, scopeTenant(ctx))
 	if err != nil {
 		return nil, mapQueryErr(err, "list workflows")
 	}
@@ -257,16 +258,17 @@ type DeadLetterRow struct {
 // class and workflowID are optional exact-match filters (DATA §B GET /v1/dlq).
 func (s *Store) ListDeadLetters(ctx context.Context, openOnly bool, class, workflowID string, afterTime time.Time, afterID string, limit int) ([]DeadLetterRow, error) {
 	rows, err := s.pool.Query(ctx,
-		`SELECT id, workflow_id, step_type, attempt, class, reason_code, detail, created_at,
+		`SELECT d.id, d.workflow_id, d.step_type, d.attempt, d.class, d.reason_code, d.detail, d.created_at,
 		        resolved_at, resolved_by, resolution
-		   FROM dead_letter
-		  WHERE ($1::bool IS FALSE OR resolved_at IS NULL)
-		    AND ($2::text IS NULL OR class = $2)
-		    AND ($3::uuid IS NULL OR workflow_id = $3)
-		    AND ($4::timestamptz IS NULL OR (created_at, id) > ($4, $5::uuid))
-		  ORDER BY created_at, id
+		   FROM dead_letter d JOIN workflow w ON w.id = d.workflow_id
+		  WHERE ($1::bool IS FALSE OR d.resolved_at IS NULL)
+		    AND ($2::text IS NULL OR d.class = $2)
+		    AND ($3::uuid IS NULL OR d.workflow_id = $3)
+		    AND ($4::timestamptz IS NULL OR (d.created_at, d.id) > ($4, $5::uuid))
+		    AND ($7::uuid IS NULL OR w.tenant_id = $7)
+		  ORDER BY d.created_at, d.id
 		  LIMIT $6`,
-		openOnly, nullStr(class), nullStr(workflowID), optionalTime(afterTime), nullStr(afterID), limit)
+		openOnly, nullStr(class), nullStr(workflowID), optionalTime(afterTime), nullStr(afterID), limit, scopeTenant(ctx))
 	if err != nil {
 		return nil, mapQueryErr(err, "list dead letters")
 	}

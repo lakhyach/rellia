@@ -1,15 +1,18 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Settings } from "./Settings";
 import { ToastProvider } from "../components/ui";
 import { SettingsProvider } from "../state/settings";
 
-/* Settings talks to five endpoints. Mocking the hooks module keeps the test
-   about the screen's contract: honest probe states, key-spec validation, and
-   the admin-only registration gate. */
+const { registerMutation } = vi.hoisted(() => ({ registerMutation: vi.fn() }));
+
+vi.mock("../auth/AuthProvider", () => ({
+  useAuth: () => ({ user: { email: "operator@example.com" } }),
+}));
+
 vi.mock("../api/hooks", () => ({
   useHealthz: () => ({
     isLoading: false,
@@ -20,14 +23,13 @@ vi.mock("../api/hooks", () => ({
   useReadyz: () => ({
     isLoading: false,
     isError: false,
-    // A VALID 503 body — degraded, not unreachable.
     data: { status: "unavailable", reason: "relay_lag" },
     refetch: vi.fn(),
   }),
   useMetrics: () => ({
     isLoading: false,
     isError: false,
-    data: { fathom_dlq_depth: { samples: [] } },
+    data: { rellia_workflows_total: { samples: [] } },
     refetch: vi.fn(),
   }),
   useDefinitions: () => ({
@@ -35,7 +37,7 @@ vi.mock("../api/hooks", () => ({
     isError: false,
     data: [
       {
-        name: "echo-single",
+        name: "starter-echo",
         version: 1,
         status: "ACTIVE",
         steps: [{ type: "echo" }],
@@ -44,7 +46,7 @@ vi.mock("../api/hooks", () => ({
     ],
   }),
   useRegisterDefinition: () => ({
-    mutate: vi.fn(),
+    mutate: registerMutation,
     isPending: false,
     isError: false,
     error: null,
@@ -52,12 +54,8 @@ vi.mock("../api/hooks", () => ({
   }),
 }));
 
-function renderSettings(keySpec = "ad:admin:dev-admin-key") {
+function renderSettings() {
   window.localStorage.clear();
-  window.localStorage.setItem(
-    "fathom.cockpit.settings.v1",
-    JSON.stringify({ keySpec, timeFormat: "utc" }),
-  );
   return render(
     <MemoryRouter>
       <SettingsProvider>
@@ -69,7 +67,15 @@ function renderSettings(keySpec = "ad:admin:dev-admin-key") {
   );
 }
 
-describe("Settings — connection probes", () => {
+beforeEach(() => registerMutation.mockClear());
+
+describe("Settings — account workspace", () => {
+  it("shows the signed-in account and private workspace", () => {
+    renderSettings();
+    expect(screen.getByText("operator@example.com")).toBeInTheDocument();
+    expect(screen.getByText(/definitions, instances, audit history/i)).toBeInTheDocument();
+  });
+
   it("reports a degraded /readyz as a warning, never as healthy", () => {
     renderSettings();
     const row = screen.getByText("Readiness").closest("div");
@@ -88,86 +94,34 @@ describe("Settings — connection probes", () => {
   });
 });
 
-describe("Settings — API key", () => {
-  it("rejects a malformed spec: inline error, disabled apply, nothing persisted", async () => {
-    renderSettings("");
-    const input = screen.getByLabelText("Key spec");
-    await userEvent.clear(input);
-    await userEvent.type(input, "bad");
-    expect(input).toBeInvalid();
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Does not parse as a valid key spec.",
-    );
-    expect(screen.getByRole("button", { name: /Apply key/ })).toBeDisabled();
-    expect(
-      JSON.parse(
-        window.localStorage.getItem("fathom.cockpit.settings.v1") ?? "{}",
-      ).keySpec,
-    ).toBe("");
-  });
-
-  it("previews the parsed identity before it is applied", async () => {
-    renderSettings("");
-    await userEvent.type(
-      screen.getByLabelText("Key spec"),
-      "ops:operator:deadbeefcafe",
-    );
-    await waitFor(() =>
-      expect(screen.getByText(/will present as/i)).toBeInTheDocument(),
-    );
-    expect(
-      screen.getByText("ops · role operator", { exact: false }),
-    ).toHaveTextContent("role operator");
-  });
-
-  it("clears the session and toasts it", async () => {
-    renderSettings();
-    await userEvent.click(screen.getByRole("button", { name: /Clear/ }));
-    expect(
-      await screen.findByText("no key presented — /v1 reads will 401.", {
-        exact: false,
-      }),
-    ).toBeInTheDocument();
-    expect(await screen.findByText("Key cleared")).toBeInTheDocument();
-  });
-});
-
-describe("Settings — definitions registration gate", () => {
-  it("lists the live registry", () => {
+describe("Settings — workflow definitions", () => {
+  it("lists the starter definition", () => {
     renderSettings();
     expect(screen.getByRole("tab", { name: /Registry/ })).toBeInTheDocument();
-    expect(screen.getAllByText("echo-single").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("starter-echo").length).toBeGreaterThan(0);
   });
 
-  it("refuses to offer the admin verb to a reader key", async () => {
-    renderSettings("ro:reader:readerkey123");
-    await userEvent.click(
-      screen.getByRole("tab", { name: /Register a new version/ }),
-    );
-    expect(
-      await screen.findByText(/the server answers 403 otherwise/i),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /Register definition/ }),
-    ).toBeDisabled();
-  });
-
-  it("enables the admin verb for an admin key with a valid steps document", async () => {
+  it("registers an account-owned versioned definition", async () => {
     renderSettings();
     await userEvent.click(
       screen.getByRole("tab", { name: /Register a new version/ }),
     );
-    expect(screen.queryByText(/the server answers 403 otherwise/i)).toBeNull();
-    expect(
-      screen.getByRole("button", { name: /Register definition/ }),
-    ).toBeDisabled(); // name still empty
-    await userEvent.type(screen.getByLabelText("Name"), "qa-def");
-    expect(
-      await screen.findByRole("button", { name: /Register definition/ }),
-    ).toBeEnabled();
+    const submit = screen.getByRole("button", { name: /Register definition/ });
+    expect(submit).toBeDisabled();
+    await userEvent.type(screen.getByLabelText("Name"), "fulfillment");
+    expect(submit).toBeEnabled();
+    await userEvent.click(submit);
+    expect(registerMutation).toHaveBeenCalledWith(
+      {
+        name: "fulfillment",
+        version: 1,
+        steps: [{ type: "echo", max_attempts: 1 }],
+      },
+      expect.objectContaining({ onSuccess: expect.any(Function) }),
+    );
   });
 
-  it("flags a steps document that is not a JSON array of typed objects", async () => {
+  it("rejects malformed step documents", async () => {
     renderSettings();
     await userEvent.click(
       screen.getByRole("tab", { name: /Register a new version/ }),
@@ -177,7 +131,10 @@ describe("Settings — definitions registration gate", () => {
     await userEvent.type(steps, "[1]");
     expect(steps).toBeInvalid();
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Must be a non-empty JSON array",
+      "Must be a non-empty JSON array of objects",
     );
+    expect(
+      screen.getByRole("button", { name: /Register definition/ }),
+    ).toBeDisabled();
   });
 });

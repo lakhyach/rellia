@@ -1,35 +1,24 @@
 # Rellia
 
-**Durable workflows, recoverable execution, and an operator cockpit.** Rellia is a portfolio-grade workflow orchestration platform built around an explicit state machine and a PostgreSQL ledger. It demonstrates how multi-step work can remain understandable when participants time out, retry, or need compensation.
+**Durable workflows, recoverable execution, and an account-scoped operations cockpit.** Rellia is a workflow orchestration platform built around an explicit state machine and a PostgreSQL ledger. Signed-in users can register definitions, create instances, inspect execution history, and apply recovery actions inside private workspaces.
 
 [![CI](https://github.com/lakhyach/rellia/actions/workflows/ci.yml/badge.svg)](https://github.com/lakhyach/rellia/actions/workflows/ci.yml)
 [![CDC integration](https://github.com/lakhyach/rellia/actions/workflows/cdc-integration.yml/badge.svg)](https://github.com/lakhyach/rellia/actions/workflows/cdc-integration.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-**Live demo:** [rellia-workflow.vercel.app](https://rellia-workflow.vercel.app) · **Repository:** [github.com/lakhyach/rellia](https://github.com/lakhyach/rellia)
+**Live platform:** [rellia-workflow.vercel.app](https://rellia-workflow.vercel.app) · **Repository:** [github.com/lakhyach/rellia](https://github.com/lakhyach/rellia)
 
-**Start here:** [Try the public sandbox](https://rellia-workflow.vercel.app/demo) · [Architecture](docs/ARCHITECTURE_DECISIONS.md) · [Local setup](docs/DEVELOPMENT.md) · [Security](SECURITY.md) · [Reliability evidence](docs/RELIABILITY_EVIDENCE.md)
+**Start here:** [Open the platform](https://rellia-workflow.vercel.app) · [Architecture](docs/ARCHITECTURE_DECISIONS.md) · [Local setup](docs/DEVELOPMENT.md) · [Security](SECURITY.md) · [Reliability evidence](docs/RELIABILITY_EVIDENCE.md)
 
-> The public sandbox is safe to explore. Each browser session has its own temporary identity, isolated rows, and an eight-run limit. Booking and payment steps are deterministic simulations; no reservation or money movement occurs. Operator data remains protected behind the separate API-key boundary.
+> Supabase Auth provides account sign-in. The API derives each private workspace from the verified user token and scopes workflows, definitions, idempotency, and operator actions to that account. The seeded `starter-echo` workflow is a deterministic sample integration; it does not make real bookings or payments.
 
 ## Product tour
 
-The public **Demo** screen runs success, retry, and failed-compensation scenarios through Rellia's state machine. Each run gets a private event timeline and step snapshot that are persisted for up to two hours. Optional weather context comes from the read-only [Open-Meteo API](https://open-meteo.com/) using one of four fixed cities; no location is collected from the visitor.
+The signed-in **Operations** cockpit is the application: workflow overview and detail, attempts, event history, dead-letter queue, health, metrics, and account-owned definitions. A new account can start from `starter-echo` or register its own versioned definitions. The included echo participant returns its input unchanged so users can exercise durable creation, execution, history, retries, and recovery without a real external business integration.
 
-The **Operations** cockpit is for an authorized operator: workflow overview and detail, attempts, event history, dead-letter queue, health, metrics, and connection settings. It requires an operator key and does not expose the shared service database to public visitors.
+## Product visual
 
-## Product visuals
-
-The screenshots below were captured from the live production demo. The desktop view shows a completed retry scenario with its persisted step and event history; the mobile view shows the responsive public sandbox.
-
-![Rellia live demo on desktop, showing the isolated retry workflow and event ledger](docs/assets/rellia-demo-desktop.png)
-
-<details>
-<summary>View the mobile experience</summary>
-
-![Rellia public workflow sandbox on a mobile screen](docs/assets/rellia-demo-mobile.png)
-
-</details>
+![Rellia workflow control plane identity and product overview](docs/assets/rellia-social-preview.png)
 
 ## Capabilities
 
@@ -38,10 +27,10 @@ The screenshots below were captured from the live production demo. The desktop v
 | Workflow state | Pure deterministic Go state machine, optimistic version checks, explicit terminal states |
 | Durable history | PostgreSQL transactions, append-only audit/ledger records, versioned migrations |
 | Recovery | Retry scheduling, worker leases and fencing, deadlines, compensation, manual recovery and dead-letter operations |
-| Duplicate protection | Idempotency keys and request fingerprints on placement and sandbox runs |
+| Duplicate protection | Idempotency keys and request fingerprints on workflow placement |
 | Event delivery | Transactional outbox, bounded relay, optional Kafka transport |
-| Access control | API keys with reader/operator/admin roles, rate limits, same-origin Vercel proxy |
-| Public demo isolation | Cryptographically random short-lived bearer session, hash-only token storage, session-scoped reads and writes, quotas and expiry |
+| Access control | Supabase Auth ES256 JWT validation, UUID-derived workspace scope, operator API-key compatibility, rate limits, same-origin Vercel proxy |
+| Account isolation | Tenant-owned workflows and definitions; tenant-scoped idempotency and dead-letter/operator actions |
 | External integration | Read-only Open-Meteo adapter with bounded timeout/body, fixed destinations, retry policy and safe fallback |
 | Visibility | React cockpit, operational readiness, Prometheus metrics, request IDs and durable event timelines |
 
@@ -49,8 +38,9 @@ The screenshots below were captured from the live production demo. The desktop v
 
 ```mermaid
 flowchart LR
-  Visitor[Public demo visitor] -->|short-lived sandbox token| API[Go control API]
-  Operator[Authorized operator] -->|API key via same-origin proxy| API
+  User[Signed-in account] -->|Supabase access token| Proxy[Vercel same-origin API proxy]
+  Operator[Trusted internal operator] -->|API key| API[Go control API]
+  Proxy --> API
   API --> PG[(PostgreSQL)]
   API -->|fixed-city read-only request| Weather[Open-Meteo]
   Scheduler[Recovery scheduler] --> PG
@@ -58,13 +48,11 @@ flowchart LR
   PG --> Outbox[Transactional outbox]
   Outbox --> Relay[Event relay]
   Relay --> Kafka[(Optional Kafka)]
-  Browser[React cockpit] --> Proxy[Vercel API proxy]
-  Proxy --> API
 ```
 
-Sandbox data lives in dedicated `rellia_sandbox_*` tables with row-level security enabled and no public table policies. All sandbox queries are constrained by the server-validated session identity. Those tables are separate from operator workflow and audit tables. A reset deletes only the requesting session's demo runs.
+The backend derives account scope from the verified JWT subject; it never trusts a client-supplied workspace ID. Migration `0005_account_workspaces` adds tenant ownership to workflows, definitions, and idempotency reservations while preserving legacy operator records in a system workspace. Child history and actions are accessible through tenant-checked workflow IDs. Production does not mount the previous public sandbox API.
 
-The deployment is designed for portfolio evaluation, not a production SLA. Render's free web service can sleep and restart; the external Kafka free tier can suspend; demo sessions and run history expire. The workflow engine and recovery code are real, while the demo participant side effects are intentionally synthetic.
+The deployment is designed for portfolio evaluation, not a production SLA. Render's free web service can sleep and restart; the external Kafka free tier can suspend. The workflow engine and recovery code are real. The included `echo` participant is a deterministic sample; domain-specific integrations must be registered by a deployment connected to its business services.
 
 ## Stack
 
@@ -106,15 +94,15 @@ npm ci
 npm run dev
 ```
 
-Open [http://127.0.0.1:5173](http://127.0.0.1:5173). The public sandbox needs no API key. To inspect the operator cockpit, enter a locally configured key in **Settings**. Keep `.env` local; never publish database credentials or operator keys.
+Copy `web/.env.example` to `web/.env.local`, set `VITE_SUPABASE_URL` and the public publishable key as `VITE_SUPABASE_ANON_KEY`, then open [http://127.0.0.1:5173](http://127.0.0.1:5173), create an account, and sign in. Keep `.env` and `.env.local` local; never publish database credentials, Supabase secrets, or operator keys.
 
 The `FATHOM_*` backend environment names are retained as compatibility identifiers for the existing hosted service. They are configuration keys, not the product name. Vercel proxy settings accept the Rellia-prefixed names first (`RELLIA_API_ORIGIN`, `RELLIA_API_TARGET`) and the legacy names as fallbacks.
 
 ## Deployment notes
 
-The Render service uses the dedicated PostgreSQL URL and applies schema migrations during startup. The Vercel project serves the `web/` app and proxies `/api/*` to the private HTTPS API origin. Database URLs and operator API keys belong only in backend secret settings; they do not belong in the browser bundle or Vercel frontend variables.
+The Render service uses the dedicated PostgreSQL URL, applies schema migrations at startup, and needs `FATHOM_SUPABASE_URL` to verify user tokens. Vercel serves `web/` and proxies `/api/*` to the HTTPS API origin. Set `VITE_SUPABASE_URL` and the public publishable key in Vercel for production, preview, and development. Database URLs and operator API keys stay in backend secret settings and never enter the browser bundle.
 
-Review [the threat model](docs/THREAT_MODEL.md) and [deployment guide](docs/DEVELOPMENT.md) before changing the public API boundary. This demo uses API-key authentication for the operator surface and temporary bearer tokens for isolated public sandbox sessions; it does not claim permanent user accounts or commercial multi-tenant identity.
+Review [the threat model](docs/THREAT_MODEL.md) and [deployment guide](docs/DEVELOPMENT.md) before changing the public API boundary. Workspace ownership is enforced by API and store queries. Direct database access with a privileged service credential remains trusted server-side and must never be exposed in the browser.
 
 ## Verification
 
@@ -136,7 +124,7 @@ npm run lint
 npm run build
 ```
 
-The sandbox state-machine tests run without a database or external provider. Database integration suites are opt-in through `FATHOM_TEST_DATABASE_URL`; use a disposable database, never the deployed project. See [reliability evidence and reproduction steps](docs/RELIABILITY_EVIDENCE.md).
+The deterministic state-machine tests run without a database or external provider. Database integration suites are opt-in through `FATHOM_TEST_DATABASE_URL`; use a disposable database, never the deployed project. See [reliability evidence and reproduction steps](docs/RELIABILITY_EVIDENCE.md).
 
 ## Project map
 
@@ -149,7 +137,7 @@ The sandbox state-machine tests run without a database or external provider. Dat
 | `internal/participants/openmeteo/` | Bounded read-only weather integration |
 | `internal/worker/`, `internal/scheduler/`, `internal/relay/` | Execution, recovery, and event delivery |
 | `internal/api/` | HTTP control plane, role checks, sandbox endpoints and problem responses |
-| `web/` | Public experience, operations cockpit, and same-origin proxy |
+| `web/` | Account sign-in, operations cockpit, and same-origin API proxy |
 | `db/migrations/` | Embedded, versioned PostgreSQL migrations |
 | `docs/` | Product, architecture, security, development, and reliability references |
 | `.github/workflows/` | Continuous integration and CDC verification |

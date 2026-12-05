@@ -27,8 +27,9 @@ import (
 
 // Collector reads one MetricsSnapshot per scrape.
 type Collector struct {
-	store *postgres.Store
-	log   *slog.Logger
+	store    *postgres.Store
+	log      *slog.Logger
+	tenantID string
 
 	descWorkflows   *prometheus.Desc
 	descTransitions *prometheus.Desc
@@ -44,35 +45,39 @@ type Collector struct {
 }
 
 // NewCollector builds the collector; register it with a prometheus.Registry.
-func NewCollector(store *postgres.Store, log *slog.Logger) *Collector {
+func NewCollector(store *postgres.Store, log *slog.Logger, tenantIDs ...string) *Collector {
 	if log == nil {
 		log = slog.Default()
 	}
-	return &Collector{store: store, log: log.With("component", "metrics"),
-		descWorkflows: prometheus.NewDesc("fathom_workflows_total",
+	tenantID := ""
+	if len(tenantIDs) > 0 {
+		tenantID = tenantIDs[0]
+	}
+	return &Collector{store: store, log: log.With("component", "metrics"), tenantID: tenantID,
+		descWorkflows: prometheus.NewDesc("rellia_workflows_total",
 			"Workflows by definition and state (durable census).",
 			[]string{"def_name", "state"}, nil),
-		descTransitions: prometheus.NewDesc("fathom_workflow_transitions_total",
+		descTransitions: prometheus.NewDesc("rellia_workflow_transitions_total",
 			"Applied machine transitions by edge (append-only audit derivation).",
 			[]string{"from", "to", "reason_code"}, nil),
-		descOldestOpen: prometheus.NewDesc("fathom_oldest_open_workflow_age_seconds",
+		descOldestOpen: prometheus.NewDesc("rellia_oldest_open_workflow_age_seconds",
 			"Age of the oldest unfinished workflow (REQ-C-5 exit gate).", nil, nil),
-		descClassified: prometheus.NewDesc("fathom_events_classified_total",
+		descClassified: prometheus.NewDesc("rellia_events_classified_total",
 			"Inbound events by ingress classification (append-only derivation).",
 			[]string{"classification"}, nil),
-		descOutboxDepth: prometheus.NewDesc("fathom_outbox_unpublished_count",
+		descOutboxDepth: prometheus.NewDesc("rellia_outbox_unpublished_count",
 			"Outbox rows awaiting publication (excludes dead-lettered).", nil, nil),
-		descOutboxAge: prometheus.NewDesc("fathom_outbox_oldest_unpublished_age_seconds",
+		descOutboxAge: prometheus.NewDesc("rellia_outbox_oldest_unpublished_age_seconds",
 			"Age of the oldest unpublished outbox row — relay backlog signal.", nil, nil),
-		descRelayLag: prometheus.NewDesc("fathom_relay_publish_lag_seconds",
+		descRelayLag: prometheus.NewDesc("rellia_relay_publish_lag_seconds",
 			"Seconds since a relay's last durable ack.", []string{"relay"}, nil),
-		descRelayRows: prometheus.NewDesc("fathom_relay_unacked_rows",
+		descRelayRows: prometheus.NewDesc("rellia_relay_unacked_rows",
 			"Deliverable outbox rows beyond a relay's checkpoint.", []string{"relay"}, nil),
-		descDLQDepth: prometheus.NewDesc("fathom_dlq_depth",
+		descDLQDepth: prometheus.NewDesc("rellia_dlq_depth",
 			"Open dead-letter items by class.", []string{"class"}, nil),
-		descDLQOldest: prometheus.NewDesc("fathom_dlq_oldest_age_seconds",
+		descDLQOldest: prometheus.NewDesc("rellia_dlq_oldest_age_seconds",
 			"Age of the oldest open dead-letter item (0 when none).", nil, nil),
-		descLeasesHeld: prometheus.NewDesc("fathom_worker_leases_held",
+		descLeasesHeld: prometheus.NewDesc("rellia_worker_leases_held",
 			"Step leases currently live (held past their workers' claims).", nil, nil),
 	}
 }
@@ -93,7 +98,13 @@ func (c *Collector) Describe(ch chan<- *prometheus.Desc) {
 func (c *Collector) Collect(ch chan<- prometheus.Metric) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	snap, err := c.store.MetricsSnapshot(ctx)
+	var snap *postgres.MetricsSnapshot
+	var err error
+	if c.tenantID == "" {
+		snap, err = c.store.MetricsSnapshot(ctx)
+	} else {
+		snap, err = c.store.MetricsSnapshotForTenant(ctx, c.tenantID)
+	}
 	if err != nil {
 		c.log.Error("metrics scrape failed", "err", err)
 		return
@@ -133,7 +144,14 @@ func (c *Collector) Collect(ch chan<- prometheus.Metric) {
 
 // Handler serves /metrics on its own registry (no global-state pollution, so
 // tests scrape cleanly and the process cannot advertise unregistered series).
-func Handler(store *postgres.Store, log *slog.Logger) (http.Handler, *prometheus.Registry) {
+func Handler(store *postgres.Store, log *slog.Logger, tenantFrom func(context.Context) string) (http.Handler, *prometheus.Registry) {
+	if tenantFrom != nil {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			reg := prometheus.NewRegistry()
+			reg.MustRegister(NewCollector(store, log, tenantFrom(r.Context())))
+			promhttp.HandlerFor(reg, promhttp.HandlerOpts{}).ServeHTTP(w, r)
+		}), nil
+	}
 	reg := prometheus.NewRegistry()
 	reg.MustRegister(NewCollector(store, log))
 	return promhttp.HandlerFor(reg, promhttp.HandlerOpts{}), reg

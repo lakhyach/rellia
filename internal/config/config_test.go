@@ -76,6 +76,7 @@ func TestPublicAPIBindRequiresProduction(t *testing.T) {
 		"FATHOM_DATABASE_URL": fakeDSN,
 		"FATHOM_API_KEYS":     fakeKeys,
 		"FATHOM_PUBLIC_API":   "true",
+		"FATHOM_SUPABASE_URL": "https://example.supabase.co",
 	}))
 	if err == nil || !strings.Contains(err.Error(), "FATHOM_PUBLIC_API=true requires FATHOM_ENV=prod") {
 		t.Fatalf("public API outside prod should fail closed, got %v", err)
@@ -85,6 +86,7 @@ func TestPublicAPIBindRequiresProduction(t *testing.T) {
 		"FATHOM_DATABASE_URL": fakeDSN,
 		"FATHOM_API_KEYS":     fakeKeys,
 		"FATHOM_PUBLIC_API":   "true",
+		"FATHOM_SUPABASE_URL": "https://example.supabase.co",
 	}))
 	if err != nil || !cfg.PublicAPI {
 		t.Fatalf("production public API should load with auth key configured: cfg=%+v err=%v", cfg, err)

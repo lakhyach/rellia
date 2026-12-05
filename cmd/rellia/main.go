@@ -181,7 +181,10 @@ func wire(a *app.App, cfg config.Config, mode config.Mode, logger *slog.Logger, 
 		if err != nil {
 			return fmt.Errorf("api keys: %w", err)
 		}
-		srv, err := api.New(st, keys, logger, api.WithReadyMaxOutboxAge(cfg.ReadyMaxOutboxAge))
+		srv, err := api.New(st, keys, logger,
+			api.WithReadyMaxOutboxAge(cfg.ReadyMaxOutboxAge),
+			api.WithSupabaseAuth(cfg.SupabaseURL),
+			api.WithSandboxEnabled(!cfg.PublicAPI))
 		if err != nil {
 			return fmt.Errorf("api: %w", err)
 		}

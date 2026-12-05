@@ -13,5 +13,5 @@
 ## Safety and documentation
 
 - [ ] No secrets, real user data, or credentials added
-- [ ] Public demo behavior and limits remain clearly labeled
+- [ ] Account ownership, access boundaries, and sample integrations remain clearly labeled
 - [ ] Relevant docs and screenshots updated

@@ -77,7 +77,8 @@ func (s *Store) ResolveDeadLetter(ctx context.Context, dlID string, action engin
 	var wfID string
 	var resolvedAt *time.Time
 	err = tx.QueryRow(ctx,
-		`SELECT workflow_id, resolved_at FROM dead_letter WHERE id = $1 FOR UPDATE`, dlID,
+		`SELECT d.workflow_id, d.resolved_at FROM dead_letter d JOIN workflow w ON w.id = d.workflow_id
+		 WHERE d.id = $1 AND ($2::uuid IS NULL OR w.tenant_id = $2) FOR UPDATE OF d`, dlID, scopeTenant(ctx),
 	).Scan(&wfID, &resolvedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return engine.Workflow{}, DeadLetterNotFoundError{ID: dlID}

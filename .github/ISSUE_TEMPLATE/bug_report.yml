@@ -1,5 +1,5 @@
 name: Bug report
-description: Report a reproducible issue with synthetic or public demo data.
+description: Report a reproducible issue in the Rellia workflow control plane.
 title: "bug: "
 labels: [bug]
 body:
@@ -21,9 +21,9 @@ body:
       label: Reproduction steps
       description: Use synthetic data and list exact steps.
       placeholder: |
-        1. Open the public demo
-        2. Choose a scenario
-        3. Run it
+        1. Sign in to your Rellia workspace
+        2. Open the affected workflow or settings page
+        3. Describe the action and result
     validations:
       required: true
   - type: textarea

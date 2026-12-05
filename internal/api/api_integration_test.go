@@ -387,6 +387,10 @@ func TestAPI_AuthBoundary(t *testing.T) {
 	if resp3.StatusCode != 200 {
 		t.Fatalf("healthz behind the boundary? %d", resp3.StatusCode)
 	}
+	resp4, body4 := do(t, ts, call{method: "GET", path: "/metrics"})
+	if resp4.StatusCode != 401 || codeOf(t, resp4, body4) != "UNAUTHENTICATED" {
+		t.Fatalf("anonymous metrics request = %d %q", resp4.StatusCode, body4)
+	}
 }
 
 func TestAPI_RBACLadder(t *testing.T) {

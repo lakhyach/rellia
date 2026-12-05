@@ -98,9 +98,9 @@ func canonicalJSON(raw []byte) ([]byte, error) {
 func (s *Store) RecordStoredResponse(ctx context.Context, key string, status int, body, headers []byte) error {
 	_, err := s.pool.Exec(ctx,
 		`UPDATE api_idempotency
-		    SET response_status = $2, response_body = $3, response_headers = $4::jsonb
-		  WHERE key = $1`,
-		key, status, string(body), string(headers))
+		    SET response_status = $3, response_body = $4, response_headers = $5::jsonb
+		  WHERE tenant_id = $1 AND key = $2`,
+		createTenant(ctx), key, status, string(body), string(headers))
 	if err != nil {
 		return mapQueryErr(err, "record stored response")
 	}
@@ -116,8 +116,8 @@ func (s *Store) GetStoredResponse(ctx context.Context, key string, notAfter time
 	err = s.pool.QueryRow(ctx,
 		`SELECT response_status, response_body, response_headers
 		   FROM api_idempotency
-		  WHERE key = $1 AND expires_at > $2`,
-		key, notAfter.UTC()).Scan(&st, &b, &h)
+		  WHERE tenant_id = $1 AND key = $2 AND expires_at > $3`,
+		createTenant(ctx), key, notAfter.UTC()).Scan(&st, &b, &h)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, nil, nil, false, nil
 	}

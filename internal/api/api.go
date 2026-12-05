@@ -30,8 +30,7 @@ const (
 )
 
 // Server owns the Phase-5 REST surface. One store, one key set, one logger;
-// the health and metrics lanes are constructed here so /readyz and /metrics
-// always describe THIS process' real dependencies (brief §8).
+// health is process-wide while account metrics are authenticated and scoped.
 type Server struct {
 	store                 *postgres.Store
 	keys                  *Keys
@@ -42,8 +41,11 @@ type Server struct {
 	maxBody               int64
 	sandbox               *sandbox.Service
 	sandboxSessionLimiter *RateLimiter
+	sandboxEnabled        bool
 
 	readyMaxOutboxAge time.Duration // Option-fed; ≤0 => health default
+	supabaseURL       string
+	verifier          *supabaseVerifier
 }
 
 // Option tunes a Server at construction. Keeping these variadic preserves the
@@ -57,7 +59,14 @@ func WithReadyMaxOutboxAge(d time.Duration) Option {
 	return func(s *Server) { s.readyMaxOutboxAge = d }
 }
 
+func WithSupabaseAuth(projectURL string) Option {
+	return func(s *Server) { s.supabaseURL = projectURL }
+}
+
+func WithSandboxEnabled(enabled bool) Option { return func(s *Server) { s.sandboxEnabled = enabled } }
+
 func New(store *postgres.Store, keys *Keys, log *slog.Logger, opts ...Option) (*Server, error) {
+	var err error
 	if store == nil {
 		return nil, errors.New("api: store required")
 	}
@@ -74,16 +83,23 @@ func New(store *postgres.Store, keys *Keys, log *slog.Logger, opts ...Option) (*
 		limiter:               NewRateLimiter(defaultRateLimit, time.Minute),
 		maxBody:               defaultBody,
 		sandboxSessionLimiter: NewRateLimiter(30, time.Minute),
+		sandboxEnabled:        true,
 	}
 	for _, opt := range opts {
 		opt(s)
+	}
+	if s.supabaseURL != "" {
+		s.verifier, err = newSupabaseVerifier(s.supabaseURL)
+		if err != nil {
+			return nil, err
+		}
 	}
 	hc, err := health.New(store, s.readyMaxOutboxAge, s.log) // ≤0 => documented 5m relay-lag threshold
 	if err != nil {
 		return nil, err
 	}
 	s.health = hc
-	mh, _ := metrics.Handler(store, s.log)
+	mh, _ := metrics.Handler(store, s.log, tenantFrom)
 	s.metrics = mh
 	s.sandbox, err = sandbox.New(store, nil)
 	if err != nil {
@@ -121,12 +137,14 @@ func (s *Server) Handler() http.Handler {
 	root := http.NewServeMux()
 	root.HandleFunc("GET /healthz", s.health.Healthz)
 	root.HandleFunc("GET /readyz", s.health.Readyz)
-	root.Handle("GET /metrics", s.metrics)
-	root.HandleFunc("POST /v1/sandbox/sessions", s.createSandboxSession)
-	root.HandleFunc("GET /v1/sandbox/runs", s.listSandboxRuns)
-	root.HandleFunc("POST /v1/sandbox/runs", s.createSandboxRun)
-	root.HandleFunc("POST /v1/sandbox/reset", s.resetSandbox)
-	root.Handle("/v1/", s.keys.Authn(s.limiter.Middleware(v1, s.log), s.log))
+	root.Handle("GET /metrics", s.authenticate(s.metrics))
+	if s.sandboxEnabled {
+		root.HandleFunc("POST /v1/sandbox/sessions", s.createSandboxSession)
+		root.HandleFunc("GET /v1/sandbox/runs", s.listSandboxRuns)
+		root.HandleFunc("POST /v1/sandbox/runs", s.createSandboxRun)
+		root.HandleFunc("POST /v1/sandbox/reset", s.resetSandbox)
+	}
+	root.Handle("/v1/", s.authenticate(s.limiter.Middleware(v1, s.log)))
 	return s.withRequestID(root)
 }
 

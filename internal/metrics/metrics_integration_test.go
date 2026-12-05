@@ -19,6 +19,7 @@ import (
 	"github.com/lakhyach/rellia/internal/health"
 	"github.com/lakhyach/rellia/internal/id"
 	postgres "github.com/lakhyach/rellia/internal/store/postgres"
+	workspace "github.com/lakhyach/rellia/internal/tenant"
 )
 
 // Checklist D7 / M-T1: every wired series must move under real operations.
@@ -132,13 +133,13 @@ func TestMetrics_SeriesMoveOnRealOperations(t *testing.T) {
 
 	// --- QUEUED workflow exists ------------------------------------------------
 	wfID := createWF(t)
-	if v := mustValue(t, reg, "fathom_workflows_total", map[string]string{"def_name": "mtest", "state": "QUEUED"}); v != 1 {
+	if v := mustValue(t, reg, "rellia_workflows_total", map[string]string{"def_name": "mtest", "state": "QUEUED"}); v != 1 {
 		t.Fatalf("workflows QUEUED = %v, want 1", v)
 	}
-	if v := mustValue(t, reg, "fathom_outbox_unpublished_count", nil); v != 1 {
+	if v := mustValue(t, reg, "rellia_outbox_unpublished_count", nil); v != 1 {
 		t.Fatalf("outbox pending = %v, want 1 (W1 emits the first command)", v)
 	}
-	if v := mustValue(t, reg, "fathom_oldest_open_workflow_age_seconds", nil); v < 0 {
+	if v := mustValue(t, reg, "rellia_oldest_open_workflow_age_seconds", nil); v < 0 {
 		t.Fatalf("oldest open age = %v", v)
 	}
 
@@ -152,7 +153,7 @@ func TestMetrics_SeriesMoveOnRealOperations(t *testing.T) {
 	}
 	// A transition landed in the audit-derived counter (labels: from,to,
 	// reason_code — we match on the edge, the reason is the machine's).
-	if _, ok := metricValue(t, reg, "fathom_workflow_transitions_total",
+	if _, ok := metricValue(t, reg, "rellia_workflow_transitions_total",
 		map[string]string{"from": "QUEUED", "to": "RUNNING"}); !ok {
 		t.Fatal("QUEUED->RUNNING transition series absent after a real Start")
 	}
@@ -162,7 +163,7 @@ func TestMetrics_SeriesMoveOnRealOperations(t *testing.T) {
 	if err != nil || !got {
 		t.Fatalf("claim: got=%v err=%v", got, err)
 	}
-	if v := mustValue(t, reg, "fathom_worker_leases_held", nil); v != 1 {
+	if v := mustValue(t, reg, "rellia_worker_leases_held", nil); v != 1 {
 		t.Fatalf("leases held = %v, want 1", v)
 	}
 
@@ -177,15 +178,15 @@ func TestMetrics_SeriesMoveOnRealOperations(t *testing.T) {
 	if err != nil || class != engine.ClassApplied {
 		t.Fatalf("apply: class=%s err=%v", class, err)
 	}
-	if v := mustValue(t, reg, "fathom_events_classified_total",
+	if v := mustValue(t, reg, "rellia_events_classified_total",
 		map[string]string{"classification": "APPLIED"}); v != 1 {
 		t.Fatalf("classified APPLIED = %v, want 1", v)
 	}
-	if v := mustValue(t, reg, "fathom_workflows_total", map[string]string{"def_name": "mtest", "state": "COMPLETED"}); v != 1 {
+	if v := mustValue(t, reg, "rellia_workflows_total", map[string]string{"def_name": "mtest", "state": "COMPLETED"}); v != 1 {
 		t.Fatalf("COMPLETED = %v, want 1", v)
 	}
 	// No open workflows remain: the gate metric returns to baseline honestly.
-	if v := mustValue(t, reg, "fathom_oldest_open_workflow_age_seconds", nil); v != 0 {
+	if v := mustValue(t, reg, "rellia_oldest_open_workflow_age_seconds", nil); v != 0 {
 		t.Fatalf("oldest open age = %v with zero open workflows", v)
 	}
 
@@ -197,13 +198,13 @@ func TestMetrics_SeriesMoveOnRealOperations(t *testing.T) {
 	if _, err := store.AckPublished(context.Background(), "mtest-relay", []int64{rows[0].Seq}); err != nil {
 		t.Fatalf("ack: %v", err)
 	}
-	if v := mustValue(t, reg, "fathom_relay_unacked_rows", map[string]string{"relay": "mtest-relay"}); v != 0 {
+	if v := mustValue(t, reg, "rellia_relay_unacked_rows", map[string]string{"relay": "mtest-relay"}); v != 0 {
 		t.Fatalf("relay lag rows = %v after acking the only row", v)
 	}
-	if v := mustValue(t, reg, "fathom_relay_publish_lag_seconds", map[string]string{"relay": "mtest-relay"}); v < 0 {
+	if v := mustValue(t, reg, "rellia_relay_publish_lag_seconds", map[string]string{"relay": "mtest-relay"}); v < 0 {
 		t.Fatalf("relay lag seconds = %v", v)
 	}
-	if v := mustValue(t, reg, "fathom_outbox_unpublished_count", nil); v != 0 {
+	if v := mustValue(t, reg, "rellia_outbox_unpublished_count", nil); v != 0 {
 		t.Fatalf("outbox pending = %v after full delivery", v)
 	}
 
@@ -218,15 +219,45 @@ func TestMetrics_SeriesMoveOnRealOperations(t *testing.T) {
 	if err != nil || !exhausted {
 		t.Fatalf("publish failed: exhausted=%v err=%v", exhausted, err)
 	}
-	if v := mustValue(t, reg, "fathom_dlq_depth", map[string]string{"class": "RETRY_EXHAUSTED"}); v != 1 {
+	if v := mustValue(t, reg, "rellia_dlq_depth", map[string]string{"class": "RETRY_EXHAUSTED"}); v != 1 {
 		t.Fatalf("dlq depth = %v, want 1", v)
 	}
-	if v := mustValue(t, reg, "fathom_dlq_oldest_age_seconds", nil); v < 0 {
+	if v := mustValue(t, reg, "rellia_dlq_oldest_age_seconds", nil); v < 0 {
 		t.Fatalf("dlq oldest age = %v", v)
 	}
 	// The dead-lettered row is NOT pending (it awaits operator work, not relay work).
-	if v := mustValue(t, reg, "fathom_outbox_unpublished_count", nil); v != 0 {
+	if v := mustValue(t, reg, "rellia_outbox_unpublished_count", nil); v != 0 {
 		t.Fatalf("pending after dead-lettering = %v, want 0", v)
+	}
+}
+
+func TestMetrics_TenantSnapshotIsolation(t *testing.T) {
+	resetDB(t)
+	createForTenant := func(tenantID, name string) {
+		t.Helper()
+		ctx := workspace.WithID(context.Background(), tenantID)
+		_, err := store.CreateWorkflow(ctx, postgres.CreateParams{
+			IdempotencyKey: id.New(), DefName: name, DefVersion: 1,
+			DefSnapshot: json.RawMessage(`{"steps":["private"]}`),
+			BusinessKey: "bk:" + id.New(), Input: json.RawMessage(`{"n":1}`),
+			Deadline: time.Now().UTC().Add(time.Hour),
+			Steps:    []engine.StepSpec{{Type: "private", MaxAttempts: 1}},
+		})
+		if err != nil {
+			t.Fatalf("create tenant workflow: %v", err)
+		}
+	}
+	const tenantA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+	const tenantB = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+	createForTenant(tenantA, "tenant-a-secret-name")
+	createForTenant(tenantB, "tenant-b-secret-name")
+
+	snap, err := store.MetricsSnapshotForTenant(context.Background(), tenantA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(snap.Workflows) != 1 || snap.Workflows[0].DefName != "tenant-a-secret-name" {
+		t.Fatalf("tenant A metrics leaked another workspace: %+v", snap.Workflows)
 	}
 }
 

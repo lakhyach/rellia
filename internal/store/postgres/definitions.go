@@ -144,10 +144,10 @@ func (s *Store) RegisterDefinition(ctx context.Context, name string, version int
 		return Definition{}, err
 	}
 	tag, err := s.pool.Exec(ctx,
-		`INSERT INTO workflow_definition (name, version, steps, status, created_at)
-		 VALUES ($1,$2,$3::jsonb,'ACTIVE', now())
-		 ON CONFLICT (name, version) DO NOTHING`,
-		name, version, string(stepsJSON))
+		`INSERT INTO workflow_definition (tenant_id, name, version, steps, status, created_at)
+		 VALUES ($1,$2,$3,$4::jsonb,'ACTIVE', now())
+		 ON CONFLICT (tenant_id, name, version) DO NOTHING`,
+		createTenant(ctx), name, version, string(stepsJSON))
 	if err != nil {
 		return Definition{}, mapQueryErr(err, "register definition")
 	}
@@ -163,8 +163,8 @@ func (s *Store) RegisterDefinition(ctx context.Context, name string, version int
 // pin them forever.)
 func (s *Store) RetireDefinition(ctx context.Context, name string, version int) error {
 	tag, err := s.pool.Exec(ctx,
-		`UPDATE workflow_definition SET status = 'RETIRED' WHERE name = $1 AND version = $2`,
-		name, version)
+		`UPDATE workflow_definition SET status = 'RETIRED' WHERE name = $1 AND version = $2 AND ($3::uuid IS NULL OR tenant_id = $3)`,
+		name, version, scopeTenant(ctx))
 	if err != nil {
 		return mapQueryErr(err, "retire definition")
 	}
@@ -179,14 +179,16 @@ func (s *Store) RetireDefinition(ctx context.Context, name string, version int) 
 func (s *Store) GetActiveDefinition(ctx context.Context, name string) (Definition, error) {
 	return s.scanDefinition(ctx,
 		`SELECT name, version, steps, status, created_at FROM workflow_definition
-		  WHERE name = $1 AND status = 'ACTIVE' ORDER BY version DESC LIMIT 1`, name)
+		  WHERE name = $1 AND status = 'ACTIVE' AND (tenant_id = $2 OR tenant_id = '00000000-0000-7000-8000-000000000001')
+		  ORDER BY (tenant_id = $2) DESC, version DESC LIMIT 1`, name, createTenant(ctx))
 }
 
 // GetDefinition returns one exact (name, version), ACTIVE or RETIRED.
 func (s *Store) GetDefinition(ctx context.Context, name string, version int) (Definition, error) {
 	return s.scanDefinition(ctx,
 		`SELECT name, version, steps, status, created_at FROM workflow_definition
-		  WHERE name = $1 AND version = $2`, name, version)
+		  WHERE name = $1 AND version = $2 AND (tenant_id = $3 OR tenant_id = '00000000-0000-7000-8000-000000000001')
+		  ORDER BY (tenant_id = $3) DESC LIMIT 1`, name, version, createTenant(ctx))
 }
 
 func (s *Store) scanDefinition(ctx context.Context, q string, args ...any) (Definition, error) {
@@ -225,9 +227,9 @@ func (s *Store) scanDefinition(ctx context.Context, q string, args ...any) (Defi
 // name is ""), newest version first — the operator inventory view.
 func (s *Store) ListDefinitions(ctx context.Context, name string) ([]Definition, error) {
 	rows, err := s.pool.Query(ctx,
-		`SELECT name, version, steps, status, created_at FROM workflow_definition
-		  WHERE ($1::text IS NULL OR name = $1)
-		  ORDER BY name, version DESC`, nullStr(name))
+		`SELECT DISTINCT ON (name, version) name, version, steps, status, created_at FROM workflow_definition
+		  WHERE ($1::text IS NULL OR name = $1) AND tenant_id IN ($2, '00000000-0000-7000-8000-000000000001')
+		  ORDER BY name, version, (tenant_id = $2) DESC`, nullStr(name), createTenant(ctx))
 	if err != nil {
 		return nil, mapQueryErr(err, "list definitions")
 	}
