@@ -154,6 +154,7 @@ func TestPhase5KeyParsing(t *testing.T) {
 	}{
 		"bad outbox age": {map[string]string{"FATHOM_DATABASE_URL": fakeDSN, "FATHOM_API_KEYS": fakeKeys, "FATHOM_READY_MAX_OUTBOX_AGE": "0s"}, "FATHOM_READY_MAX_OUTBOX_AGE must be a positive duration"},
 		"bad dev echo":   {map[string]string{"FATHOM_DATABASE_URL": fakeDSN, "FATHOM_API_KEYS": fakeKeys, "FATHOM_DEV_ECHO": "yes-ish"}, "FATHOM_DEV_ECHO must be a boolean"},
+		"bad Kafka CA":   {map[string]string{"FATHOM_DATABASE_URL": fakeDSN, "FATHOM_API_KEYS": fakeKeys, "FATHOM_KAFKA_CA_CERT": "not-a-pem-certificate"}, "FATHOM_KAFKA_CA_CERT must contain a valid PEM certificate"},
 	}
 	for name, tc := range errCases {
 		t.Run(name, func(t *testing.T) {

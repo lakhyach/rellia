@@ -8,6 +8,7 @@
 package config
 
 import (
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"sort"
@@ -95,6 +96,7 @@ type Config struct {
 	APIKeys            Secret // "label:role:key,..." — secret material, never logged
 	KafkaBrokers       []string
 	KafkaTLS           bool
+	KafkaCACert        Secret
 	KafkaSASLMechanism string
 	KafkaSASLUsername  Secret
 	KafkaSASLPassword  Secret
@@ -128,6 +130,7 @@ const (
 	keyAPIKeys            = "FATHOM_API_KEYS"
 	keyKafkaBrokers       = "FATHOM_KAFKA_BROKERS"
 	keyKafkaTLS           = "FATHOM_KAFKA_TLS"
+	keyKafkaCACert        = "FATHOM_KAFKA_CA_CERT"
 	keyKafkaSASLMechanism = "FATHOM_KAFKA_SASL_MECHANISM"
 	keyKafkaSASLUsername  = "FATHOM_KAFKA_SASL_USERNAME"
 	keyKafkaSASLPassEnv   = "FATHOM_KAFKA_SASL_PASSWORD"
@@ -241,6 +244,13 @@ func Load(getenv func(string) (string, bool)) (Config, error) {
 			problems = append(problems, fmt.Sprintf("%s must be a boolean", keyKafkaTLS))
 		} else {
 			cfg.KafkaTLS = b
+		}
+	}
+	if v, ok := lookup(getenv, keyKafkaCACert); ok && strings.TrimSpace(v) != "" {
+		if !x509.NewCertPool().AppendCertsFromPEM([]byte(v)) {
+			problems = append(problems, fmt.Sprintf("%s must contain a valid PEM certificate", keyKafkaCACert))
+		} else {
+			cfg.KafkaCACert = NewSecret(v)
 		}
 	}
 

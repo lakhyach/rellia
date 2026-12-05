@@ -28,6 +28,7 @@ package main
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -212,7 +213,18 @@ func wire(a *app.App, cfg config.Config, mode config.Mode, logger *slog.Logger, 
 func kafkaDialOptions(cfg config.Config) []kgo.Opt {
 	var opts []kgo.Opt
 	if cfg.KafkaTLS {
-		opts = append(opts, kgo.DialTLSConfig(&tls.Config{MinVersion: tls.VersionTLS12}))
+		tlsConfig := &tls.Config{MinVersion: tls.VersionTLS12}
+		if caPEM := cfg.KafkaCACert.Reveal(); caPEM != "" {
+			roots, err := x509.SystemCertPool()
+			if err != nil || roots == nil {
+				roots = x509.NewCertPool()
+			}
+			// Config.Load validates the PEM before this point. Keep the system
+			// roots and add Aiven's project CA for brokers using its private CA.
+			roots.AppendCertsFromPEM([]byte(caPEM))
+			tlsConfig.RootCAs = roots
+		}
+		opts = append(opts, kgo.DialTLSConfig(tlsConfig))
 	}
 	user, pass := cfg.KafkaSASLUsername.Reveal(), cfg.KafkaSASLPassword.Reveal()
 	switch cfg.KafkaSASLMechanism {
