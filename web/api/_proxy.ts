@@ -23,7 +23,13 @@ export default async function handler(
   const rawPath = req.query?.path;
   const queryPath = Array.isArray(rawPath) ? rawPath.join("/") : rawPath;
   const urlPath = incoming.pathname.replace(/^\/api\/?/, "");
-  const path = (urlPath || queryPath || "").replace(/^\/+/, "");
+  // Vercel's explicit /api/v1/:path* rewrite dispatches to the nested
+  // /api/v1/[...path] function and exposes only the wildcard suffix in query.
+  // Direct catch-all requests retain the full path in req.url.
+  const routedPath = queryPath
+    ? queryPath.startsWith("v1/") ? queryPath : `v1/${queryPath}`
+    : urlPath;
+  const path = routedPath.replace(/^\/+/, "");
   if (!path || !(path === "healthz" || path === "readyz" || path === "metrics" || path.startsWith("v1/"))) {
     res.statusCode = 404;
     res.end();

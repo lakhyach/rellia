@@ -64,11 +64,12 @@ func (p *Partial) Error() string {
 
 // Config bounds the loop. Zero values select the documented defaults.
 type Config struct {
-	ID           string        // relay identity for claims/checkpoint; generated if empty
-	Batch        int           // rows per claim (default 100)
-	LeaseTTL     time.Duration // per-row claim lease; must exceed worst-case publish time (default 30s)
-	PollInterval time.Duration // idle wait after an empty claim (default 250ms)
-	MaxRetries   int           // publish attempts per row before RETRY_EXHAUSTED (default 5)
+	ID             string        // relay identity for claims/checkpoint; generated if empty
+	Batch          int           // rows per claim (default 100)
+	LeaseTTL       time.Duration // per-row claim lease; must exceed worst-case publish time (default 30s)
+	PublishTimeout time.Duration // maximum time allowed for one network publish (default 15s)
+	PollInterval   time.Duration // idle wait after an empty claim (default 250ms)
+	MaxRetries     int           // publish attempts per row before RETRY_EXHAUSTED (default 5)
 }
 
 func (c *Config) withDefaults() {
@@ -80,6 +81,9 @@ func (c *Config) withDefaults() {
 	}
 	if c.LeaseTTL <= 0 {
 		c.LeaseTTL = 30 * time.Second
+	}
+	if c.PublishTimeout <= 0 {
+		c.PublishTimeout = 15 * time.Second
 	}
 	if c.PollInterval <= 0 {
 		c.PollInterval = 250 * time.Millisecond
@@ -187,7 +191,11 @@ func (r *Relay) DrainOnce(ctx context.Context) (idle bool, err error) {
 		return true, nil
 	}
 
-	publishErr := r.pub.Publish(ctx, rows)
+	// A broker call must never inherit the process lifetime as its only
+	// deadline. Some transports can wait a long time for metadata or broker
+	// recovery; bound that wait so the claimed rows can be durably retried and
+	// the relay can continue draining. Keep this below the default lease TTL.
+	publishErr := publishWithTimeout(ctx, r.cfg.PublishTimeout, r.pub, rows)
 	if publishErr == nil {
 		r.ack(ctx, seqsOf(rows))
 		return false, nil
@@ -214,6 +222,12 @@ func (r *Relay) DrainOnce(ctx context.Context) (idle bool, err error) {
 		r.recordFailure(ctx, row, publishErr)
 	}
 	return false, nil
+}
+
+func publishWithTimeout(ctx context.Context, timeout time.Duration, pub Publisher, rows []postgres.RelayRow) error {
+	publishCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	return pub.Publish(publishCtx, rows)
 }
 
 func (r *Relay) ack(ctx context.Context, seqs []int64) {
