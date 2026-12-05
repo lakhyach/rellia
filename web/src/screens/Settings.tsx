@@ -154,9 +154,8 @@ function ConnectionDiagnostics() {
       <p className="flex items-start gap-1.5 pt-1 text-xs text-muted-foreground">
         <Plug className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
         <span>
-          Requests are same-origin and reach the API through the configured
-          local development proxy. No CORS origin is configured server-side,
-          so the cockpit must be served from the proxy, not a separate host.
+          Requests stay on this site and are forwarded to the Rellia API. Your
+          browser does not need direct access to the backend host.
         </span>
       </p>
     </div>

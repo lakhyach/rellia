@@ -75,11 +75,10 @@ export class Endpoints {
       .then(vReadyz);
   }
 
-  /** Prometheus exposition text (unauthenticated). */
+  /** Account-scoped Prometheus exposition for the signed-in workspace. */
   metrics(signal?: AbortSignal): Promise<string> {
     return this.c.request<string>({
       path: "/metrics",
-      anonymous: true,
       signal,
     });
   }

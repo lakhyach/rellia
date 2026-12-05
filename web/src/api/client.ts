@@ -15,9 +15,7 @@ import { looksLikeProblem } from "./guards";
 import type { Problem } from "./types";
 
 export interface ClientConfig {
-  /** current bearer key or null when the operator has not presented one.
-   *  Infra probes (healthz/readyz/metrics) are unauthenticated server-side
-   *  and deliberately never receive the key. */
+  /** Current signed-in access token or a configured operator key. */
   getToken: () => Promise<string | null>;
 }
 
@@ -28,7 +26,7 @@ export interface RequestOptions {
   query?: Record<string, string | number | undefined | null>;
   headers?: Record<string, string>;
   signal?: AbortSignal;
-  /** skip auth header even if a key exists */
+  /** Skip the auth header only for public infrastructure probes. */
   anonymous?: boolean;
   /** statuses to treat as valid answers (e.g. readyz 503 = data, not failure) */
   okStatuses?: number[];
