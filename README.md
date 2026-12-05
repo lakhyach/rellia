@@ -12,7 +12,7 @@ New users can create an account and sign in. The live site opens the original op
 
 ## Interface preview
 
-![Illustrative view of Rellia's authenticated workflow operations cockpit](docs/assets/rellia-portfolio-preview.jpg)
+![Portfolio preview of Rellia's workflow operations cockpit](docs/assets/rellia-portfolio-preview.jpg)
 
 *Portfolio preview captured from the live product interface; the visible workflow data is illustrative.*
 
