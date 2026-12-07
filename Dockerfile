@@ -6,7 +6,7 @@ RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/rellia ./cmd/rellia
 
-FROM alpine:3.22
+FROM alpine:3.25
 RUN apk add --no-cache ca-certificates && addgroup -S rellia && adduser -S -G rellia rellia
 COPY --from=build /out/rellia /usr/local/bin/rellia
 USER rellia
