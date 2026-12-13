@@ -25,7 +25,7 @@ jobs:
     runs-on: ubuntu-latest # GitHub runners ship Docker + Compose v2
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-go@v5
         with:
